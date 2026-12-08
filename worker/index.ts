@@ -30,7 +30,8 @@ app.use(async (c, next) => {
     await next();
   } finally {
     // fecha as conexões no fim da requisição (o Hyperdrive guarda o pool de verdade)
-    const fechar = db.$client.end({ timeout: 5 }).catch(() => {});
+    // respostas ao vivo (streaming) seguram o banco até terminar de escrever
+    const fechar = Promise.resolve(c.get('segurarBanco')).catch(() => {}).then(() => db.$client.end({ timeout: 5 })).catch(() => {});
     try { c.executionCtx.waitUntil(fechar); } catch { void fechar; }
   }
 });

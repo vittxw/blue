@@ -1,0 +1,66 @@
+/* Leitura ao vivo: folha do PDF com a faixa de leitura e as linhas marcadas, e a tabela se enchendo. */
+.lv-folha {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 0 0 1px var(--linha), 0 6px 18px -10px rgb(16 24 40 / 0.35);
+}
+.lv-folha img { display: block; width: 100%; height: auto; user-select: none; }
+
+/* faixa que percorre a página enquanto ela é analisada */
+.lv-feixe {
+  position: absolute; left: 0; right: 0; height: 16%;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(47 107 255 / 0), rgb(47 107 255 / 0.14));
+  border-bottom: 2px solid rgb(47 107 255 / 0.6);
+  animation: lv-varrer 2.4s ease-in-out infinite alternate;
+}
+@keyframes lv-varrer { from { top: -16%; } to { top: 100%; } }
+
+/* linha do PDF que virou item */
+.lv-marca {
+  position: absolute;
+  border-radius: 3px;
+  background: rgb(47 107 255 / 0.13);
+  outline: 1.5px solid rgb(47 107 255 / 0.65);
+  outline-offset: 1px;
+  transform-origin: left center;
+  animation: lv-acender 0.5s var(--ease-padrao) both;
+  transition: background 0.2s, outline-color 0.2s;
+}
+.lv-marca[data-alerta] { background: rgb(229 165 10 / 0.18); outline-color: rgb(206 145 0 / 0.9); }
+.lv-marca[data-foco] { background: rgb(47 107 255 / 0.3); outline-width: 2.5px; }
+.lv-marca[data-alerta][data-foco] { background: rgb(229 165 10 / 0.38); }
+@keyframes lv-acender { from { opacity: 0; transform: scaleX(0.2); } to { opacity: 1; transform: none; } }
+
+/* item que acabou de chegar na tabela */
+.lv-linha { animation: lv-chegar 0.5s var(--ease-padrao) both; }
+@keyframes lv-chegar {
+  from { opacity: 0; transform: translateY(6px); background: rgb(47 107 255 / 0.14); }
+  55% { opacity: 1; transform: none; background: rgb(47 107 255 / 0.1); }
+  to { opacity: 1; transform: none; background: transparent; }
+}
+.lv-linha[data-foco] { background: rgb(47 107 255 / 0.08); }
+
+/* etapas */
+.lv-etapa { display: flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--color-slate-500); }
+.lv-etapa i {
+  display: grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; font-style: normal; font-size: 10px;
+  border: 1.5px solid var(--color-slate-300); color: transparent;
+}
+.lv-etapa[data-estado="feito"] { color: var(--color-slate-700); }
+.lv-etapa[data-estado="feito"] i { background: var(--color-gelo); border-color: var(--color-gelo); color: #fff; }
+.lv-etapa[data-estado="agora"] { color: var(--color-tinta); font-weight: 500; }
+.lv-etapa[data-estado="agora"] i { border-color: var(--color-gelo); border-right-color: transparent; animation: spin 0.8s linear infinite; }
+.lv-etapa[data-estado="erro"] i { background: #dc2626; border-color: #dc2626; color: #fff; }
+
+/* cursor de "escrevendo" no fim da tabela enquanto a IA responde */
+.lv-cursor::after { content: ""; display: inline-block; width: 7px; height: 13px; margin-left: 3px; vertical-align: -2px; background: var(--color-gelo); animation: lv-piscar 1s steps(1) infinite; }
+@keyframes lv-piscar { 50% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lv-feixe { display: none; }
+  .lv-marca, .lv-linha, .lv-cursor::after { animation: none; }
+  .lv-etapa[data-estado="agora"] i { animation: none; border-right-color: var(--color-gelo); }
+}

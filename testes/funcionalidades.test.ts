@@ -443,3 +443,93 @@ describe('login desligado (EXIGIR_LOGIN = "nao")', () => {
     expect((await navegador(env2 as unknown as Env).chamar('GET', '/api/eu')).status).toBe(401);
   });
 });
+
+describe('leitura ao vivo (importar com ?aoVivo=1)', () => {
+  const eventos = (texto: unknown) => String(texto).trim().split('\n').map((l) => JSON.parse(l) as { t: string } & Record<string, any>); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+  it('Conta Azul desconectado: a leitura não se perde, salva os pedidos e avisa', async () => {
+    // (o teste anterior deixou a conexão marcada como perdida)
+    const ev = eventos((await admin.chamar('POST', '/api/pedidos/importar?aoVivo=1', { form: formImportar('oba.pdf', TOTVS) })).json);
+    expect(ev.map((e) => e.t)).toEqual(['formato', 'lidos', 'casando', 'salvo', 'salvo', 'fim']);
+    const fim = ev.at(-1)!;
+    expect(fim.avisos.join(' ')).toMatch(/Conta Azul: .*Buscar produtos de novo/);
+    expect(fim.pedidos[0].dados).toMatchObject({ numero: '11206664', cliente: null, statusCliente: 'nao_encontrado' });
+    expect(fim.pedidos[0].dados.itens.map((i: { status: string }) => i.status)).toEqual(['nao_encontrado', 'nao_encontrado', 'nao_encontrado']);
+    // o modo normal (sem ao vivo) também
+    const r = await admin.chamar('POST', '/api/pedidos/importar', { form: formImportar('oba.pdf', TOTVS) });
+    expect(r.status).toBe(200);
+    expect(r.json.pedidos).toHaveLength(2);
+  });
+
+  it('reconecta o Conta Azul', async () => {
+    const { url } = (await admin.chamar('POST', '/api/conta-azul/entrar')).json;
+    const estado = new URL(url.replace('#/', '')).searchParams.get('state');
+    expect((await admin.chamar('POST', '/api/conta-azul/codigo', { corpo: { texto: `https://www.contaazul.com/?code=codigo-ok&state=${estado}` } })).status).toBe(200);
+  });
+
+  it('modelo conhecido: manda cada etapa e termina igual à importação normal', async () => {
+    const ev = eventos((await admin.chamar('POST', '/api/pedidos/importar?aoVivo=1', { form: formImportar('oba.pdf', TOTVS) })).json);
+    expect(ev.map((e) => e.t)).toEqual(['formato', 'lidos', 'casando', 'salvo', 'salvo', 'fim']);
+    expect(ev[0]).toMatchObject({ arquivo: 0, formato: expect.stringMatching(/TOTVS/) });
+    expect(ev[1].pedidos.map((p: { numero: string; itens: unknown[] }) => [p.numero, p.itens.length])).toEqual([['11206664', 3], ['11206665', 1]]);
+    expect(ev[2]).toMatchObject({ pedidos: 2, itens: 4 });
+    const fim = ev.at(-1)!;
+    expect(fim.pedidos.map((p: PedidoRegistro) => p.dados.numero)).toEqual(['11206664', '11206665']);
+    // conferência: o total escrito no PDF bate, nada para conferir
+    expect(fim.pedidos[0].dados.conferencia).toEqual({ totalDeclarado: 421.4, notas: [] });
+    expect(fim.pedidos[0].dados.itens.every((i: { alerta?: string | null }) => !i.alerta)).toBe(true);
+  });
+
+  it('erro antes de começar (arquivo falso) continua sendo um erro normal, com status', async () => {
+    const fd = new FormData();
+    fd.append('arquivos', new File(['<html>'], 'falso.pdf', { type: 'application/pdf' }));
+    fd.append('leituras', JSON.stringify([{ nome: 'falso.pdf', linhas: TOTVS, imagens: [] }]));
+    expect((await admin.chamar('POST', '/api/pedidos/importar?aoVivo=1', { form: fd })).status).toBe(400);
+  });
+
+  it('IA: mostra os itens enquanto a resposta chega e a conferência aponta o preço errado', async () => {
+    const linhas = ['PEDIDO DE COMPRA Nº IA-77', 'Cliente: MERCADO TESTE', '1234 SORVETE CREME 1,5L  3  29,55  88,65', '5678 PICOLE LIMAO  10  3,50  35,00', 'Valor total 123,65', '<<fim-da-pagina>>'];
+    const resposta = JSON.stringify({ pedidos: [{ numero: 'IA-77', data: '2026-12-07', cliente: { nome: 'MERCADO TESTE', documentos: [] }, itens: [
+      { codigo: '1234', descricao: 'SORVETE CREME 1,5L', quantidade: 3, valor: 29.55 },
+      { codigo: '5678', descricao: 'PICOLE LIMAO', quantidade: 10, valor: 3.9 }, // a IA errou o preço
+    ] }] });
+    const meio = resposta.indexOf('{"codigo":"5678"');
+    const pedacos = [resposta.slice(0, meio), resposta.slice(meio)];
+    const enc = new TextEncoder();
+    const nvidia = () => new Response(new ReadableStream({
+      async start(ctl) {
+        for (const p of pedacos) {
+          ctl.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: p } }] })}\n\n`));
+          await new Promise((ok) => setTimeout(ok, 350));
+        }
+        ctl.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`));
+        ctl.close();
+      },
+    }), { headers: { 'Content-Type': 'text/event-stream' } });
+    vi.stubGlobal('fetch', (u: string | URL | Request, init?: RequestInit) => (String(u).includes('integrate.api.nvidia.com') ? Promise.resolve(nvidia()) : fetchFalso(u as string, init)));
+    try {
+      const comIA = navegador(criarEnv(banco.url, { NVIDIA_API_KEY: 'teste', CHAVE_CRIPTOGRAFIA: env.CHAVE_CRIPTOGRAFIA }), admin.cookie);
+      const ev = eventos((await comIA.chamar('POST', '/api/pedidos/importar?aoVivo=1', { form: formImportar('mercado.pdf', linhas) })).json);
+      const tipos = ev.map((e) => e.t);
+      expect(tipos[0]).toBe('ia');
+      expect(ev[0]).toMatchObject({ estado: 'lendo' });
+      // antes do fim da resposta já tinha pedido com o 1º item na tela
+      const parciais = ev.filter((e) => e.t === 'parcial');
+      expect(parciais.length).toBeGreaterThanOrEqual(1);
+      expect(parciais[0].pedidos[0].itens.map((i: { codigo: string }) => i.codigo)).toEqual(['1234']);
+      expect(ev.at(-1)).toMatchObject({ t: 'fim' });
+      expect(tipos.slice(-4)).toEqual(['lidos', 'casando', 'salvo', 'fim']);
+      const lidos = ev.find((e) => e.t === 'lidos')!;
+      expect(lidos.metodo).toMatch(/^IA: /);
+      expect(lidos.pedidos[0].itens[0].alerta).toBeUndefined();
+      expect(lidos.pedidos[0].itens[1].alerta).toMatch(/preço R\$\s?3,90 não aparece/);
+      const salvo = ev.at(-1)!.pedidos[0].dados;
+      expect(salvo.itens[1].alerta).toMatch(/preço/);
+      expect(salvo.conferencia.totalDeclarado).toBe(123.65);
+      expect(salvo.conferencia.notas.join(' ')).toMatch(/não bate com o total do PDF/);
+      // a conferência fica guardada: quem salvar o pedido depois não perde os avisos
+      const lista = (await admin.chamar('GET', '/api/pedidos')).json as PedidoRegistro[];
+      expect(lista.find((p) => p.dados.numero === 'IA-77')!.dados.itens[1].alerta).toMatch(/preço/);
+    } finally { vi.stubGlobal('fetch', fetchFalso); }
+  }, 30_000);
+});

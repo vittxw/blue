@@ -8,6 +8,7 @@ export type ItemLido = {
   fator?: number;
   caixas?: number;
   precoCaixa?: number;
+  alerta?: string; // conferência: algo deste item não aparece no PDF
 };
 
 export type PedidoLido = {
@@ -18,6 +19,7 @@ export type PedidoLido = {
   itens: ItemLido[];
   arquivo: string;
   totalPdf?: number;
+  conferencia?: { totalDeclarado: number | null; notas: string[] };
 };
 
 export type PedidoAgrupado = Omit<PedidoLido, 'numero' | 'arquivo'> & { numero: string; arquivos: string[] };

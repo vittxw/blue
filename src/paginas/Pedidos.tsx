@@ -3,12 +3,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { aEnviar, chaveItem, completo, itemOk, marcados, pendencias, pronto } from '../../shared/regras';
-import type { DadosPedido, PedidoRegistro, ProdutoCA } from '../../shared/tipos';
+import type { DadosPedido, EventoLeitura, PedidoRegistro, ProdutoCA } from '../../shared/tipos';
 import { confirmar } from '../components/confirmar';
+import { LeituraAoVivo } from '../components/LeituraAoVivo';
 import { Aviso, Botao, Caixinha, EsqueletoPedidos, Giro, Selecao, Titulo, ZonaArquivo } from '../components/ui';
 import { receber } from '../lib/entrega';
 import { marcarMeu, naIlha } from '../lib/ilha';
-import { api, ErroApi, mensagem } from '../lib/api';
+import { api, apiAoVivo, ErroApi, mensagem } from '../lib/api';
+import { inicial, leituraReducer, type AcaoLeitura, type EstadoLeitura } from '../lib/leituraAoVivo';
 import { usePedidos, useStatusCA } from '../lib/consultas';
 import { juntar } from '../lib/juntar';
 import { PedidoCartao } from './PedidoCartao';
@@ -158,39 +160,60 @@ export function Pedidos() {
     }
   }, [alterar]);
 
-  // ---------- importar ----------
+  // ---------- importar (com a leitura ao vivo) ----------
+  const [leitura, setLeitura] = useState<EstadoLeitura | null>(null);
+  const mexer = useCallback((a: AcaoLeitura) => setLeitura((s) => (s ? leituraReducer(s, a) : s)), []);
+  const recebido = (p: PedidoRegistro) => {
+    marcarMeu(p.id);
+    atualizarCache(p);
+    // o pedido foi substituído pelo novo PDF: descarta a cópia local antiga
+    if (locaisRef.current[p.id]) { sujos.current.delete(p.id); const novo = { ...locaisRef.current }; delete novo[p.id]; gravarLocais(novo); }
+  };
   const importar = async (files: File[]) => {
     const pdfs = files.filter((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
     if (!pdfs.length) return;
     setImportando(true); setAvisos(null);
+    setLeitura(inicial(pdfs.map((f) => f.name), Date.now()));
     try {
       const r = await naIlha(pdfs.length === 1 ? 'Lendo o PDF' : `Lendo ${pdfs.length} PDFs`, async () => {
-        const leituras = [];
         const { lerPdf } = await import('../lib/leitura');
-        for (const f of pdfs) leituras.push(await lerPdf(f));
+        const leituras = [];
+        for (const [k, f] of pdfs.entries()) {
+          const l = await lerPdf(f, (a) => mexer({ t: 'pagina', arquivo: k, ...a }));
+          if (!l.linhas.length) mexer({ t: 'escaneado', arquivo: k });
+          leituras.push(l);
+        }
         const fd = new FormData();
         pdfs.forEach((f) => fd.append('arquivos', f));
         fd.append('leituras', JSON.stringify(leituras));
-        return api<{ metodo: string; avisos: string[]; pedidos: PedidoRegistro[] }>('/api/pedidos/importar', { form: fd });
+        mexer({ t: 'enviando' });
+        const res: { fim?: Extract<EventoLeitura, { t: 'fim' }>; erro?: string } = {};
+        await apiAoVivo<EventoLeitura>('/api/pedidos/importar?aoVivo=1', fd, (e) => {
+          mexer({ t: 'evento', e, agora: Date.now() });
+          if (e.t === 'salvo') recebido(e.pedido); // entra na lista na hora, sem esperar os outros
+          else if (e.t === 'fim') res.fim = e;
+          else if (e.t === 'erro') res.erro = e.erro;
+        });
+        if (res.erro) throw new ErroApi(500, res.erro);
+        if (!res.fim) throw new ErroApi(0, 'A leitura parou no meio. Os pedidos que já tinham sido salvos aparecem na lista.');
+        return res.fim;
       }, {
         tempo: 6000,
         pronto: (r) => {
-          r.pedidos.forEach((p) => marcarMeu(p.id));
           if (!r.pedidos.length) return null;
           return { texto: r.pedidos.length === 1 ? `Pedido ${r.pedidos[0].dados.numero} importado` : `${r.pedidos.length} pedidos importados`, detalhe: [...new Set(r.pedidos.map((p) => p.dados.cliente?.nome || p.dados.clientePdf.nome))].join(', '), para: '/pedidos' };
         },
         erro: (e) => ({ texto: 'Não deu para importar o PDF', detalhe: mensagem(e), para: '/pedidos' }),
       });
-      for (const p of r.pedidos) {
-        atualizarCache(p);
-        // o pedido foi substituído pelo novo PDF: descarta a cópia local antiga
-        if (locaisRef.current[p.id]) { sujos.current.delete(p.id); const novo = { ...locaisRef.current }; delete novo[p.id]; gravarLocais(novo); }
-      }
+      for (const p of r.pedidos) recebido(p);
       const msgs = [...r.avisos];
       if (!r.pedidos.length) msgs.push('Nenhum pedido foi reconhecido. Confira se o PDF tem texto (não é imagem escaneada).');
       if (msgs.length) setAvisos({ tipo: 'alerta', texto: msgs.join('\n') });
     } catch (e) {
-      setAvisos({ tipo: 'erro', texto: e instanceof ErroApi && e.status === 0 ? 'Perdi a conexão com o site. Confira a internet e tente de novo.' : mensagem(e) });
+      const texto = e instanceof ErroApi && e.status === 0 ? e.message || 'Perdi a conexão com o site. Confira a internet e tente de novo.' : mensagem(e);
+      mexer({ t: 'falha', erro: texto, agora: Date.now() });
+      setAvisos({ tipo: 'erro', texto });
+      void qc.invalidateQueries({ queryKey: ['pedidos'] }); // o que chegou a ser salvo aparece
     } finally { setImportando(false); }
   };
 
@@ -333,7 +356,7 @@ export function Pedidos() {
       <ZonaArquivo aceita="application/pdf" multiplo desativado={importando}
         titulo="Arraste os PDFs dos pedidos aqui" detalhe="ou clique para escolher · pode mandar vários arquivos e vários pedidos por arquivo" aoEscolher={importar} />
 
-      {importando && <Aviso className="mt-4"><span className="flex items-center gap-2"><Giro /> Lendo o PDF e procurando clientes e produtos no Conta Azul…</span></Aviso>}
+      {leitura && <LeituraAoVivo estado={leitura} aoFechar={() => setLeitura(null)} />}
       {avisos && <Aviso tipo={avisos.tipo} className="mt-4">{avisos.texto}</Aviso>}
 
       {consulta.isLoading && <div className="mt-4"><EsqueletoPedidos /></div>}

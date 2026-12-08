@@ -7,7 +7,7 @@ import { sha256, tokenAleatorio } from './cripto';
 import type { Banco } from './db';
 import { falha } from './erros';
 
-export type Ambiente = { Bindings: Env; Variables: { db: Banco; usuario: Eu | null; ip: string } };
+export type Ambiente = { Bindings: Env; Variables: { db: Banco; usuario: Eu | null; ip: string; segurarBanco?: Promise<unknown> } };
 export type Ctx = Context<Ambiente>;
 
 export const COOKIE = '__Host-sessao';

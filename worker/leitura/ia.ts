@@ -22,7 +22,67 @@ export function extrairJson(resposta: string): unknown {
   return JSON.parse(t.slice(ini, fim + 1));
 }
 
-async function perguntarUm(env: Env, modelo: string, p: Pergunta) {
+// Resposta ainda chegando: devolve só o que já está completo (objetos fechados), fechando o resto.
+// Serve para mostrar na tela, ao vivo, os itens que a IA já escreveu. O resultado final continua sendo
+// o JSON inteiro, conferido pelo esquema.
+export function jsonParcial(resposta: string): unknown {
+  let t = resposta;
+  const abreThink = t.search(/<think>/i);
+  if (abreThink >= 0) {
+    const fecha = t.search(/<\/think>/i);
+    if (fecha < 0) return null; // ainda pensando
+    t = t.slice(0, abreThink) + t.slice(fecha + 8);
+  }
+  const ini = t.indexOf('{');
+  if (ini < 0) return null;
+  t = t.slice(ini);
+  const pilha: string[] = [];
+  let emTexto = false, escape = false, corte = -1, fechar = '';
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (emTexto) { if (escape) escape = false; else if (ch === '\\') escape = true; else if (ch === '"') emTexto = false; continue; }
+    if (ch === '"') emTexto = true;
+    else if (ch === '{' || ch === '[') pilha.push(ch === '{' ? '}' : ']');
+    else if (ch === '}' || ch === ']') {
+      pilha.pop();
+      corte = i; fechar = [...pilha].reverse().join('');
+      if (!pilha.length) break;
+    }
+  }
+  if (corte < 0) return null;
+  try { return JSON.parse(t.slice(0, corte + 1) + fechar); } catch { return null; }
+}
+
+// Lê a resposta em "streaming" (eventos SSE do padrão OpenAI), avisando o texto acumulado.
+async function lerAosPoucos(r: Response, aoTexto: (acumulado: string) => void) {
+  const leitor = r.body!.pipeThrough(new TextDecoderStream()).getReader();
+  let resto = '', conteudo = '', raciocinio = '', fim: string | undefined;
+  for (;;) {
+    const { value, done } = await leitor.read();
+    if (done) break;
+    resto += value;
+    const linhas = resto.split('\n');
+    resto = linhas.pop() ?? '';
+    let mudou = false;
+    for (const l of linhas) {
+      const d = l.trim();
+      if (!d.startsWith('data:')) continue;
+      const dado = d.slice(5).trim();
+      if (dado === '[DONE]') continue;
+      try {
+        const j = JSON.parse(dado) as { choices?: { delta?: { content?: string | null; reasoning_content?: string | null }; finish_reason?: string | null }[] };
+        const e = j.choices?.[0];
+        if (e?.delta?.content) { conteudo += e.delta.content; mudou = true; }
+        if (e?.delta?.reasoning_content) raciocinio += e.delta.reasoning_content;
+        if (e?.finish_reason) fim = e.finish_reason;
+      } catch { /* pedaço que não é JSON: ignora */ }
+    }
+    if (mudou) aoTexto(conteudo);
+  }
+  return { txt: conteudo || raciocinio, fim };
+}
+
+async function perguntarUm(env: Env, modelo: string, p: Pergunta, aoTexto?: (acumulado: string) => void) {
   const conteudo = p.imagens?.length
     ? [{ type: 'text', text: p.texto }, ...p.imagens.map((url) => ({ type: 'image_url', image_url: { url } }))]
     : p.texto;
@@ -34,11 +94,19 @@ async function perguntarUm(env: Env, modelo: string, p: Pergunta) {
       model: modelo,
       temperature: 0,
       max_tokens: 16_384,
+      ...(aoTexto ? { stream: true } : {}),
       messages: [{ role: 'system', content: p.instrucoes }, { role: 'user', content: conteudo }],
     }),
   });
+  if (!r.ok) throw new Error(`HTTP ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  // resposta em streaming (pedida para a leitura ao vivo, ou mandada assim mesmo pelo modelo)
+  if (r.body && /event-stream/i.test(r.headers.get('content-type') || '')) {
+    const { txt, fim } = await lerAosPoucos(r, aoTexto ?? (() => {}));
+    if (!txt) throw new Error('resposta vazia');
+    if (fim === 'length') throw new Error('resposta cortada (arquivo grande demais para este modelo)');
+    return txt;
+  }
   const corpo = await r.text();
-  if (!r.ok) throw new Error(`HTTP ${r.status}: ${corpo.slice(0, 200)}`);
   const j = JSON.parse(corpo) as { choices?: { message?: { content?: string | null; reasoning_content?: string | null }; finish_reason?: string }[] };
   const escolha = j.choices?.[0];
   const txt = escolha?.message?.content || escolha?.message?.reasoning_content || '';
@@ -47,19 +115,24 @@ async function perguntarUm(env: Env, modelo: string, p: Pergunta) {
   return txt;
 }
 
-export async function perguntarComReserva<T>(env: Env, modelos: string[], p: Pergunta, esquema: z.ZodType<T>) {
+// Avisos da leitura para quem acompanha ao vivo (opcionais).
+export type AoVivoIA = { tentando?: (modelo: string) => void; falhou?: (modelo: string, erro: string) => void; texto?: (acumulado: string) => void };
+
+export async function perguntarComReserva<T>(env: Env, modelos: string[], p: Pergunta, esquema: z.ZodType<T>, aoVivo: AoVivoIA = {}) {
   if (!env.NVIDIA_API_KEY) throw new ErroIA('A chave da NVIDIA não está configurada (NVIDIA_API_KEY nos segredos do Worker na Cloudflare).', []);
   const tentativas: Tentativa[] = [];
   for (const modelo of modelos) {
     const t0 = Date.now();
+    aoVivo.tentando?.(modelo);
     try {
-      const json = extrairJson(await perguntarUm(env, modelo, p));
+      const json = extrairJson(await perguntarUm(env, modelo, p, aoVivo.texto));
       const v = esquema.safeParse(json);
       if (!v.success) throw new Error(`JSON fora do formato: ${v.error.issues.slice(0, 3).map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`);
       return { dados: v.data, modelo, tentativas };
     } catch (e) {
       const erro = e instanceof Error ? (e.name === 'TimeoutError' ? 'demorou demais' : e.message) : String(e);
       tentativas.push({ modelo, erro: erro.slice(0, 300), ms: Date.now() - t0 });
+      aoVivo.falhou?.(modelo, erro.slice(0, 300));
       console.warn(`[ia] ${modelo} falhou: ${erro}`);
     }
   }

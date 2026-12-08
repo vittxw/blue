@@ -1,9 +1,10 @@
 // Pedidos: importar PDFs, lista compartilhada, buscar produtos de novo, criar orçamento, arquivar.
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { stream } from 'hono/streaming';
 import { z } from 'zod';
 import { aEnviar, chaveItem, opcaoCondicao, pendencias, r2 } from '../../shared/regras';
-import { dadosPedido, leituraArquivo, type DadosPedido, type PedidoRegistro } from '../../shared/tipos';
+import { dadosPedido, leituraArquivo, type DadosPedido, type EventoLeitura, type LeituraArquivo, type PedidoRegistro } from '../../shared/tipos';
 import { casarPedidos, lembrar } from '../casamento';
 import * as ca from '../contaazul/cliente';
 import { envios, pedidos } from '../db/schema';
@@ -11,7 +12,8 @@ import { guardarArquivo } from '../lib/arquivos';
 import { lerConfig, limitar, registrar, usuario, type Ambiente, type Ctx } from '../lib/contexto';
 import type { Banco } from '../lib/db';
 import { ErroHttp, falha } from '../lib/erros';
-import { agruparPorNumero, extrairPedidos } from '../leitura/pedidos';
+import { conferir } from '../leitura/conferencia';
+import { agruparPorNumero, extrairPedidos, paraAoVivo } from '../leitura/pedidos';
 
 const registro = (l: typeof pedidos.$inferSelect): PedidoRegistro => ({
   id: l.id, versao: l.versao, dados: l.dados as DadosPedido, atualizadoPor: l.atualizadoPor, atualizadoEm: l.atualizadoEm.toISOString(),
@@ -24,6 +26,79 @@ async function enviosDoPedido(db: Banco, numeros: string[]) {
   return db.select().from(envios).where(and(inArray(envios.pedidoNumero, numeros.map((n) => n.toUpperCase())), eq(envios.status, 'ok'))).orderBy(asc(envios.criadoEm));
 }
 
+// Lê os arquivos, casa com o Conta Azul e salva na lista. "avisar" recebe cada etapa (para a leitura ao vivo).
+async function importarLidos(c: Ctx, nome: string, leituras: LeituraArquivo[], avisar: (e: EventoLeitura) => void = () => {}) {
+  const cfg = await lerConfig(c.var.db);
+  const avisos: string[] = [];
+  const metodos = new Set<string>();
+  const lidos = [];
+  for (const [i, a] of leituras.entries()) {
+    const r = await extrairPedidos(c.env, cfg, a, (e) => avisar({ arquivo: i, ...e }));
+    for (const [p, conf] of conferir(r.pedidos, a)) p.conferencia = conf;
+    metodos.add(r.metodo);
+    if (r.aviso) avisos.push(`${a.nome}: ${r.aviso}`);
+    if (!r.pedidos.length) avisos.push(`${a.nome}: nenhum pedido reconhecido neste arquivo.`);
+    avisar({ t: 'lidos', arquivo: i, metodo: r.metodo, aviso: r.aviso, pedidos: paraAoVivo(r.pedidos) });
+    lidos.push(...r.pedidos);
+  }
+  const agrupados = agruparPorNumero(lidos);
+  avisar({ t: 'casando', pedidos: agrupados.length, itens: agrupados.reduce((n, p) => n + p.itens.length, 0) });
+  // sem o Conta Azul (desconectado, conexão perdida) a leitura não se perde: salva sem procurar cliente e produtos
+  let casados: Awaited<ReturnType<typeof casarPedidos<(typeof agrupados)[number]>>>;
+  try { casados = await casarPedidos(c.env, c.var.db, agrupados); } catch (e) {
+    if (!(e instanceof ErroHttp)) throw e;
+    avisos.push(`Conta Azul: ${e.message} Os pedidos foram salvos sem procurar cliente e produtos. Depois de conectar, use "Buscar produtos de novo" em cada pedido.`);
+    const nada = { status: 'nao_encontrado' as const, produto: null, candidatos: [] };
+    casados = agrupados.map((p) => ({ ...p, casamentoCliente: { status: 'nao_encontrado' as const, cliente: null, candidatos: [] }, itens: p.itens.map((i) => ({ ...i, casamento: nada })) }));
+  }
+  const historico = await enviosDoPedido(c.var.db, casados.map((p) => p.numero).filter(Boolean));
+
+  const salvos: PedidoRegistro[] = [];
+  for (const p of casados) {
+    const h = historico.filter((e) => e.pedidoNumero === p.numero.toUpperCase());
+    const dados: DadosPedido = {
+      numero: p.numero || '',
+      arquivos: p.arquivos,
+      data: p.data || hoje(),
+      prazo: p.prazo ?? 0,
+      totalPdf: p.totalPdf ?? null,
+      tipoPagamento: cfg.tipoPagamentoPadrao,
+      clientePdf: p.cliente,
+      cliente: p.casamentoCliente.cliente,
+      statusCliente: p.casamentoCliente.status,
+      candidatosCliente: p.casamentoCliente.candidatos,
+      envios: h.map((e) => ({ numeroVenda: e.numeroVenda || '', em: e.criadoEm.toISOString(), total: e.total, qtdItens: e.itensChaves.includes('*') ? null : e.itensChaves.length })),
+      itens: p.itens.map((i) => {
+        const k = chaveItem({ codigoPdf: i.codigo, descricaoPdf: i.descricao });
+        const e = h.find((x) => x.itensChaves.includes('*') || x.itensChaves.includes(k));
+        return {
+          id: crypto.randomUUID(),
+          enviadoNo: e ? { numeroVenda: e.numeroVenda || '', em: e.criadoEm.toISOString() } : null,
+          selecionado: !e,
+          codigo: i.codigo, descricao: i.descricao, quantidade: i.quantidade, valor: i.valor, embalagem: i.embalagem || '',
+          caixas: i.caixas ?? null, precoCaixa: i.precoCaixa ?? null,
+          codigoPdf: i.codigo, descricaoPdf: i.descricao,
+          produto: i.casamento.produto, status: i.casamento.status, candidatos: i.casamento.candidatos, removido: false,
+          alerta: i.alerta ?? null,
+        };
+      }),
+      erroEnvio: null,
+      conferencia: p.conferencia ? { totalDeclarado: p.conferencia.totalDeclarado, notas: p.conferencia.notas.slice(0, 20) } : null,
+    };
+    // substitui o pedido com o mesmo número que já está na lista
+    const [existente] = p.numero
+      ? await c.var.db.select({ id: pedidos.id }).from(pedidos).where(and(eq(pedidos.arquivado, false), sql`upper(${pedidos.numero}) = ${p.numero.toUpperCase()}`))
+      : [];
+    const [l] = existente
+      ? await c.var.db.update(pedidos).set({ dados, numero: dados.numero, versao: sql`${pedidos.versao} + 1`, atualizadoPor: nome, atualizadoEm: new Date() }).where(eq(pedidos.id, existente.id)).returning()
+      : await c.var.db.insert(pedidos).values({ numero: dados.numero, dados, criadoPor: nome, atualizadoPor: nome }).returning();
+    salvos.push(registro(l));
+    avisar({ t: 'salvo', pedido: registro(l) });
+  }
+  await registrar(c, 'pedidos.importados', leituras.map((a) => a.nome).join(', '), { pedidos: salvos.map((s) => s.dados.numero), metodo: [...metodos] });
+  return { metodo: [...metodos].join(', '), avisos, pedidos: salvos };
+}
+
 export const rotasPedidos = new Hono<Ambiente>()
   .get('/pedidos', async (c) => {
     usuario(c);
@@ -32,6 +107,8 @@ export const rotasPedidos = new Hono<Ambiente>()
   })
 
   // ---------- importar PDFs ----------
+  // ?aoVivo=1: responde uma linha JSON por etapa (formato, IA lendo, pedidos lidos, salvos), para a tela
+  // mostrar a leitura acontecendo. Sem isso, responde tudo no fim, como sempre.
   .post('/pedidos/importar', async (c) => {
     const u = usuario(c);
     await limitar(c, c.env.LIMITE_IA, u.id);
@@ -42,62 +119,21 @@ export const rotasPedidos = new Hono<Ambiente>()
     if (arquivos.length !== meta.data!.length) falha(400, 'Envio incompleto: tente de novo.');
     for (const f of arquivos) await guardarArquivo(c, f, 'pedido', ['application/pdf']);
 
-    const cfg = await lerConfig(c.var.db);
-    const avisos: string[] = [];
-    const metodos = new Set<string>();
-    const lidos = [];
-    for (const a of meta.data!) {
-      const r = await extrairPedidos(c.env, cfg, a);
-      metodos.add(r.metodo);
-      if (r.aviso) avisos.push(`${a.nome}: ${r.aviso}`);
-      if (!r.pedidos.length) avisos.push(`${a.nome}: nenhum pedido reconhecido neste arquivo.`);
-      lidos.push(...r.pedidos);
-    }
-    const agrupados = agruparPorNumero(lidos);
-    const casados = await casarPedidos(c.env, c.var.db, agrupados);
-    const historico = await enviosDoPedido(c.var.db, casados.map((p) => p.numero).filter(Boolean));
+    if (c.req.query('aoVivo') !== '1') return c.json(await importarLidos(c, u.nome, meta.data!));
 
-    const salvos: PedidoRegistro[] = [];
-    for (const p of casados) {
-      const h = historico.filter((e) => e.pedidoNumero === p.numero.toUpperCase());
-      const dados: DadosPedido = {
-        numero: p.numero || '',
-        arquivos: p.arquivos,
-        data: p.data || hoje(),
-        prazo: p.prazo ?? 0,
-        totalPdf: p.totalPdf ?? null,
-        tipoPagamento: cfg.tipoPagamentoPadrao,
-        clientePdf: p.cliente,
-        cliente: p.casamentoCliente.cliente,
-        statusCliente: p.casamentoCliente.status,
-        candidatosCliente: p.casamentoCliente.candidatos,
-        envios: h.map((e) => ({ numeroVenda: e.numeroVenda || '', em: e.criadoEm.toISOString(), total: e.total, qtdItens: e.itensChaves.includes('*') ? null : e.itensChaves.length })),
-        itens: p.itens.map((i) => {
-          const k = chaveItem({ codigoPdf: i.codigo, descricaoPdf: i.descricao });
-          const e = h.find((x) => x.itensChaves.includes('*') || x.itensChaves.includes(k));
-          return {
-            id: crypto.randomUUID(),
-            enviadoNo: e ? { numeroVenda: e.numeroVenda || '', em: e.criadoEm.toISOString() } : null,
-            selecionado: !e,
-            codigo: i.codigo, descricao: i.descricao, quantidade: i.quantidade, valor: i.valor, embalagem: i.embalagem || '',
-            caixas: i.caixas ?? null, precoCaixa: i.precoCaixa ?? null,
-            codigoPdf: i.codigo, descricaoPdf: i.descricao,
-            produto: i.casamento.produto, status: i.casamento.status, candidatos: i.casamento.candidatos, removido: false,
-          };
-        }),
-        erroEnvio: null,
-      };
-      // substitui o pedido com o mesmo número que já está na lista
-      const [existente] = p.numero
-        ? await c.var.db.select({ id: pedidos.id }).from(pedidos).where(and(eq(pedidos.arquivado, false), sql`upper(${pedidos.numero}) = ${p.numero.toUpperCase()}`))
-        : [];
-      const [l] = existente
-        ? await c.var.db.update(pedidos).set({ dados, numero: dados.numero, versao: sql`${pedidos.versao} + 1`, atualizadoPor: u.nome, atualizadoEm: new Date() }).where(eq(pedidos.id, existente.id)).returning()
-        : await c.var.db.insert(pedidos).values({ numero: dados.numero, dados, criadoPor: u.nome, atualizadoPor: u.nome }).returning();
-      salvos.push(registro(l));
-    }
-    await registrar(c, 'pedidos.importados', meta.data!.map((a) => a.nome).join(', '), { pedidos: salvos.map((s) => s.dados.numero), metodo: [...metodos] });
-    return c.json({ metodo: [...metodos].join(', '), avisos, pedidos: salvos });
+    let terminou!: () => void;
+    c.set('segurarBanco', new Promise<void>((ok) => { terminou = ok; }));
+    c.header('Content-Type', 'application/x-ndjson; charset=utf-8');
+    return stream(c, async (s) => {
+      const enviar = (e: EventoLeitura) => s.write(JSON.stringify(e) + '\n');
+      try {
+        const r = await importarLidos(c, u.nome, meta.data!, (e) => { void enviar(e); });
+        await enviar({ t: 'fim', ...r });
+      } catch (e) {
+        console.error('importar ao vivo:', e);
+        await enviar({ t: 'erro', erro: e instanceof ErroHttp ? e.message : 'Erro interno ao ler os PDFs. Tente de novo.' });
+      } finally { terminou(); }
+    }, async (e, s) => { console.error('importar ao vivo:', e); terminou(); await s.close(); });
   })
 
   // ---------- salvar alterações feitas na tela (com controle de versão) ----------

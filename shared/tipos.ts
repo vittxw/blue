@@ -62,6 +62,7 @@ export const itemPedido = z.object({
   status: z.enum(STATUS_CASAMENTO),
   candidatos: z.array(produtoCA).max(10),
   removido: z.boolean(),
+  alerta: texto(500).nullable().optional(), // conferência automática da leitura
 });
 export type ItemPedido = z.infer<typeof itemPedido>;
 
@@ -79,6 +80,8 @@ export const dadosPedido = z.object({
   envios: z.array(z.object({ numeroVenda: texto(40), em: texto(40), total: numero.nullable(), qtdItens: z.number().nullable() })).max(200),
   itens: z.array(itemPedido).max(500),
   erroEnvio: texto(2000).nullable().optional(),
+  // conferência automática: total escrito no PDF e o que precisa de um olhar humano
+  conferencia: z.object({ totalDeclarado: numero.nullable(), notas: z.array(texto(500)).max(20) }).nullable().optional(),
 });
 export type DadosPedido = z.infer<typeof dadosPedido>;
 
@@ -155,3 +158,18 @@ export const CONFIG_PADRAO: Configuracao = {
 
 export type Papel = 'admin' | 'operador';
 export type Eu = { id: string; nome: string; email: string; papel: Papel; trocarSenha: boolean; semLogin?: boolean };
+
+// ---------- leitura ao vivo (importar com ?aoVivo=1: uma linha JSON por evento) ----------
+export type ItemAoVivo = { codigo: string; descricao: string; quantidade: number; valor: number; alerta?: string };
+export type PedidoAoVivo = { numero: string; data: string | null; cliente: { nome: string; documentos: string[] }; itens: ItemAoVivo[]; notas?: string[] };
+export type AvisoLeitura =
+  | { t: 'formato'; formato: string }
+  | { t: 'ia'; modelo: string; estado: 'lendo' | 'falhou'; erro?: string }
+  | { t: 'parcial'; pedidos: PedidoAoVivo[] };
+export type EventoLeitura =
+  | ({ arquivo: number } & AvisoLeitura)
+  | { t: 'lidos'; arquivo: number; metodo: string; aviso?: string; pedidos: PedidoAoVivo[] }
+  | { t: 'casando'; pedidos: number; itens: number }
+  | { t: 'salvo'; pedido: PedidoRegistro }
+  | { t: 'fim'; metodo: string; avisos: string[]; pedidos: PedidoRegistro[] }
+  | { t: 'erro'; erro: string };

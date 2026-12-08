@@ -101,6 +101,16 @@ export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolh
         {!feito && <Botao variante="link" className="mt-2 text-sm" disabled={bloqueado} onClick={() => alterar((d) => { d.itens.push(novoItem()); })}>+ adicionar item</Botao>}
       </div>
 
+      {!!p.conferencia?.notas.length && !feito && (
+        <Aviso tipo="alerta" className="mt-4 whitespace-normal">
+          <div className="flex flex-wrap items-start gap-2">
+            <b className="mr-auto">Conferência automática da leitura:</b>
+            <Botao variante="link" className="text-xs" onClick={() => alterar((d) => { if (d.conferencia) d.conferencia.notas = []; })}>já conferi</Botao>
+          </div>
+          <ul className="mt-1 list-disc pl-5">{p.conferencia.notas.map((x) => <li key={x}>{x}</li>)}</ul>
+        </Aviso>
+      )}
+
       {pend.length > 0 && !feito && (
         <Aviso tipo="alerta" className="mt-4 whitespace-normal">
           <b>Antes de enviar ao Conta Azul:</b>
@@ -126,6 +136,9 @@ export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolh
           {!feito && <>
             {inteiro ? 'Total' : <>Total dos <b>{nMarc}</b> de {nTodos} itens marcados</>}: <b className="text-tinta">{brl(tot)}</b>
             {dif !== 0 && <small className="ml-1 text-slate-500">(no PDF: {brl(p.totalPdf)} — diferença de {brl(dif)} por arredondar o preço do pote)</small>}
+            {p.conferencia?.totalDeclarado != null && !p.conferencia.notas.some((n) => /total do PDF/.test(n)) && inteiro && (
+              <small className="ml-1 text-emerald-700" title="a soma dos itens lidos bate com o total escrito no PDF">✓ confere com o total do PDF</small>
+            )}
           </>}
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
@@ -152,12 +165,18 @@ function LinhaItem({ i, bloqueado, mudar, escolher }: { i: ItemPedido; bloqueado
       </div>
       {/* código + descrição */}
       <div className="grid grid-cols-[92px_1fr] gap-2 md:contents">
-        <input aria-label="Código" value={i.codigo} disabled={bloqueado} onChange={(e) => { const v = e.target.value; mudar((x) => { x.codigo = v; }); }} className={cx(classeCampo, 'h-8 text-[13px]')} />
+        <input aria-label="Código" value={i.codigo} disabled={bloqueado} onChange={(e) => { const v = e.target.value; mudar((x) => { x.codigo = v; x.alerta = null; }); }} className={cx(classeCampo, 'h-8 text-[13px]')} />
         <div>
-          <input aria-label="Descrição" value={i.descricao} disabled={bloqueado} onChange={(e) => { const v = e.target.value; mudar((x) => { x.descricao = v; }); }} className={cx(classeCampo, 'h-8 text-[13px]')} />
+          <input aria-label="Descrição" value={i.descricao} disabled={bloqueado} onChange={(e) => { const v = e.target.value; mudar((x) => { x.descricao = v; x.alerta = null; }); }} className={cx(classeCampo, 'h-8 text-[13px]')} />
           {i.caixas != null
             ? <small className="mt-0.5 block text-[11px] text-slate-500">no PDF: {i.caixas.toLocaleString('pt-BR')} {i.embalagem} × {brl(i.precoCaixa)} → em potes</small>
             : i.embalagem ? <small className="mt-0.5 block text-[11px] text-slate-500">emb.: {i.embalagem}</small> : null}
+          {i.alerta && (
+            <small className="mt-0.5 flex items-start gap-1.5 text-[11px] leading-4 text-amber-700">
+              <span>⚠ {i.alerta}</span>
+              {!bloqueado && <button type="button" className="shrink-0 underline hover:text-tinta" onClick={() => mudar((x) => { x.alerta = null; })}>conferido</button>}
+            </small>
+          )}
         </div>
       </div>
       {/* produto no Conta Azul */}
@@ -175,9 +194,9 @@ function LinhaItem({ i, bloqueado, mudar, escolher }: { i: ItemPedido; bloqueado
       {/* quantidade, valor, total */}
       <div className="mt-2 grid grid-cols-3 gap-2 md:contents">
         <label className="md:block"><span className="text-[11px] text-slate-500 md:hidden">Qtd</span>
-          <EntradaNumero valor={i.quantidade} min={0} disabled={bloqueado} aoMudar={(n) => mudar((x) => { x.quantidade = Number(n) || 0; })} className="h-8 text-[13px]" /></label>
+          <EntradaNumero valor={i.quantidade} min={0} disabled={bloqueado} aoMudar={(n) => mudar((x) => { x.quantidade = Number(n) || 0; x.alerta = null; })} className="h-8 text-[13px]" /></label>
         <label className="md:block"><span className="text-[11px] text-slate-500 md:hidden">Valor un.</span>
-          <EntradaNumero valor={i.valor} min={0} step={0.01} disabled={bloqueado} aoMudar={(n) => mudar((x) => { x.valor = Number(n) || 0; })} className="h-8 text-[13px]" /></label>
+          <EntradaNumero valor={i.valor} min={0} step={0.01} disabled={bloqueado} aoMudar={(n) => mudar((x) => { x.valor = Number(n) || 0; x.alerta = null; })} className="h-8 text-[13px]" /></label>
         <div className="text-right"><span className="block text-[11px] text-slate-500 md:hidden">Total</span>
           <span className="inline-block pt-1.5 text-sm font-medium text-tinta tabular-nums">{brl(i.quantidade * i.valor)}</span></div>
       </div>
