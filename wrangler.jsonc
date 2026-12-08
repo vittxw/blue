@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "blue",
+  "account_id": "650c0342bc3ee76afd2fbc48480c9f31",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -15,10 +16,11 @@
   // Banco de dados: Postgres do Supabase, ligado pelo Hyperdrive da Cloudflare.
   // Crie com: npx wrangler hyperdrive create pedidos-web --connection-string="postgresql://..."  e cole o id abaixo.
   // Para rodar no computador, a conexão vai no arquivo .env (veja .env.example).
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "COLE-AQUI-O-ID-DO-HYPERDRIVE" }],
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "074b2ba13a1e480a8b5cc0fdbf015526" }],
 
-  // PDFs e fotos enviados. Crie com: npx wrangler r2 bucket create pedidos-web-arquivos
-  "r2_buckets": [{ "binding": "ARQUIVOS", "bucket_name": "pedidos-web-arquivos" }],
+  // Cópia dos PDFs e fotos enviados (opcional). Para ligar: ative o R2 no painel da Cloudflare,
+  // rode  npx wrangler r2 bucket create pedidos-web-arquivos  e tire as barras da linha abaixo.
+  // "r2_buckets": [{ "binding": "ARQUIVOS", "bucket_name": "pedidos-web-arquivos" }],
 
   // Limites por usuário (por minuto).
   "ratelimits": [
