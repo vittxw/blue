@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { conferir } from '../worker/leitura/conferencia';
-import { jsonParcial, perguntarComReserva } from '../worker/leitura/ia';
+import { jsonParcial, perguntarComReserva, testarModelos } from '../worker/leitura/ia';
 import { lerFormatoConhecido } from '../worker/leitura/formatos';
 import { paraAoVivo } from '../worker/leitura/pedidos';
 import type { PedidoLido } from '../worker/leitura/tipos';
@@ -79,15 +79,50 @@ describe('streaming da NVIDIA', () => {
       tentando: (m) => ev.push(`tentando ${m}`), falhou: (m, e) => ev.push(`falhou ${m}: ${e.slice(0, 12)}`),
     });
     expect(r.modelo).toBe('c');
-    expect(ev).toEqual(['tentando a', 'falhou a: HTTP 503: fo', 'tentando b', 'falhou b: resposta cor', 'tentando c']);
+    expect(ev).toEqual(['tentando a', 'falhou a: a NVIDIA est', 'tentando b', 'falhou b: resposta cor', 'tentando c']);
   });
 
-  it('sem streaming (testar modelos) continua igual', async () => {
-    vi.stubGlobal('fetch', async (_u: string, init: RequestInit) => {
-      expect(JSON.parse(String(init.body)).stream).toBeUndefined();
-      return Response.json({ choices: [{ message: { content: '{"pedidos":[]}' }, finish_reason: 'stop' }] });
-    });
-    expect((await perguntarComReserva(env, ['m'], { instrucoes: 'x', texto: 'y' }, esquema)).dados).toEqual({ pedidos: [] });
+  it('testar modelos: sem streaming, no máximo 25 s, e 404 explicado em português', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', async (_u: string, init: RequestInit) => {
+        const corpo = JSON.parse(String(init.body));
+        expect(corpo.stream).toBeUndefined();
+        if (corpo.model === 'some') return new Response('{"detail":"Function not found"}', { status: 404 });
+        if (corpo.model === 'trava') return new Promise<Response>((_, nao) => init.signal!.addEventListener('abort', () => nao(new DOMException('abortado', 'AbortError'))));
+        return Response.json({ choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }] });
+      });
+      const p = testarModelos(env, ['bom', 'some', 'trava']);
+      await vi.advanceTimersByTimeAsync(25_500);
+      const r = await p;
+      expect(r.map((x) => [x.modelo, x.ok])).toEqual([['bom', true], ['some', false], ['trava', false]]);
+      expect(r[1].erro).toMatch(/não existe na sua conta da NVIDIA \(HTTP 404\)/);
+      expect(r[2].erro).toMatch(/25 s/);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('leitura: modelo travado cai em 45 s (não 2 min) e o 404 é pulado na próxima vez', async () => {
+    vi.useFakeTimers();
+    try {
+      const chamados: string[] = [];
+      vi.stubGlobal('fetch', async (_u: string, init: RequestInit) => {
+        const modelo = JSON.parse(String(init.body)).model as string;
+        chamados.push(modelo);
+        if (modelo === 'parado') return new Promise<Response>((_, nao) => init.signal!.addEventListener('abort', () => nao(new DOMException('abortado', 'AbortError'))));
+        if (modelo === 'inexistente') return new Response('não achei', { status: 404 });
+        return sse(['{"pedidos":[{"numero":"5"}]}']);
+      });
+      const p = perguntarComReserva(env, ['parado', 'inexistente', 'ok'], { instrucoes: 'x', texto: 'y' }, esquema);
+      await vi.advanceTimersByTimeAsync(46_000);
+      const r = await p;
+      expect(r.modelo).toBe('ok');
+      expect(r.tentativas.map((t) => t.erro)).toEqual(['ficou 45 s sem responder', expect.stringMatching(/não existe na sua conta/)]);
+      chamados.length = 0;
+      const p2 = perguntarComReserva(env, ['inexistente', 'ok'], { instrucoes: 'x', texto: 'y' }, esquema);
+      const r2 = await p2;
+      expect(chamados).toEqual(['ok']); // nem tentou o 404 de novo
+      expect(r2.tentativas[0].erro).toMatch(/pulado/);
+    } finally { vi.useRealTimers(); }
   });
 });
 
