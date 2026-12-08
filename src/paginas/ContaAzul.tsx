@@ -1,7 +1,7 @@
 // Conexão com o Conta Azul (uma só, da empresa). Só administradores conectam e desconectam.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 import { confirmar } from '../components/confirmar';
 import { Aviso, Botao, Cartao, EsqueletoFormulario, Entrada, Giro, Selo, Titulo } from '../components/ui';
 import { api, mensagem } from '../lib/api';
@@ -68,7 +68,7 @@ export function ContaAzul() {
           {s.erro && <Aviso tipo="erro" className="mt-4">{s.erro}</Aviso>}
 
           {!s.configurado && (
-            <Aviso tipo="erro" className="mt-4">Falta configurar o acesso ao Conta Azul: cole o Client ID e o Client Secret em <Link to="/configuracoes" className="font-medium underline">Configurações → Chaves de acesso</Link>.</Aviso>
+            <Aviso tipo="erro" className="mt-4">Falta configurar o acesso ao Conta Azul: cadastre <code>CA_CLIENT_ID</code> e <code>CA_CLIENT_SECRET</code> nos segredos do Worker na Cloudflare.</Aviso>
           )}
           {!s.conectado && s.configurado && !admin && <p className="mt-4 text-sm text-slate-600">Peça a um administrador para conectar o Conta Azul.</p>}
 

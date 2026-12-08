@@ -7,7 +7,7 @@ export function SignIn({ onSubmit, erro, enviando }: { onSubmit: (e: FormEvent<H
   return (
     <section className="dh-signin">
       <form onSubmit={onSubmit}>
-        <img src="/marcas/logo-congelart.png" alt="Congelart Alimentos" width="80" height="54" />
+        <img src="/marcas/logo-congelart.png" alt="Congelart Alimentos" width="80" height="54" className="dark:hidden" /><img src="/marcas/logo-congelart-clara.png" alt="Congelart Alimentos" width="80" height="54" className="hidden dark:block" />
         <h1>Entrar</h1>
         <p>Pedidos e orçamentos no Conta Azul, só para a equipe</p>
         <label>

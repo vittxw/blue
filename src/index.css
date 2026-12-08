@@ -2,6 +2,9 @@
 
 /* Claro: fundo cinza-gelo, cartões brancos, preto nas ações principais.
    Azul só onde carrega informação: item ativo, links, foco e gráficos. Amarelo (sol) marca pendência. */
+/* modo escuro: classe .escuro no <html> (botão de sol/lua no menu) */
+@custom-variant dark (&:where(.escuro, .escuro *));
+
 @theme {
   --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
@@ -22,6 +25,9 @@
   --cartao: #ffffff;
   --elevado: #ffffff;
   --linha: #e6e7ea;
+  --hover: #fafafa;
+  --acao: #111318;        /* fundo do botão principal */
+  --acao-hover: #262a33;
   --sombra: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 1px rgb(16 24 40 / 0.03);
   --sombra-alta: 0 12px 32px -8px rgb(16 24 40 / 0.16), 0 2px 6px rgb(16 24 40 / 0.06);
   --color-slate-100: #f0f1f3;
@@ -37,6 +43,40 @@
   --dh-muted: #5b5f69;
   --dh-faint: #2356d8;
 }
+
+/* Escuro: grafite azulado, cartões um tom acima do fundo, e o azul vira a cor das ações principais. */
+.escuro {
+  color-scheme: dark;
+  --fundo: #0b0d12;
+  --lateral: #0b0d12;
+  --cartao: #12151c;
+  --elevado: #181c25;
+  --linha: #242a36;
+  --hover: #1e232d;
+  --acao: #2f6bff;
+  --acao-hover: #4a7fff;
+  --sombra: 0 1px 2px rgb(0 0 0 / 0.4);
+  --sombra-alta: 0 16px 40px -8px rgb(0 0 0 / 0.6), 0 2px 6px rgb(0 0 0 / 0.3);
+  --color-tinta: #e8eaef;
+  --color-gelo: #7ea6ff;
+  --color-slate-100: #1a1e27;
+  --color-slate-200: #242a36;
+  --color-slate-300: #313847;
+  --color-slate-400: #6b7280;
+  --color-slate-500: #8b919c;
+  --color-slate-600: #a7adb8;
+  --color-slate-700: #cdd2da;
+  --color-emerald-700: #4ade80;
+  --color-emerald-800: #6ee7a0;
+  --color-red-600: #ef4444;
+  --color-red-700: #f87171;
+  --color-amber-700: #fbbf24;
+  --color-amber-800: #fcd34d;
+  --dh-fg: #e8eaef;
+  --dh-muted: #a7adb8;
+  --dh-faint: #7ea6ff;
+}
+.escuro .fundo-pontos { opacity: 0.4; }
 
 html, body, #root { min-height: 100%; }
 body {
@@ -73,20 +113,20 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
     display: inline-flex; align-items: center; gap: 8px;
     height: 36px; padding: 0 14px;
     border: 1px solid var(--linha); border-radius: 10px;
-    background: #fff; color: var(--dh-fg);
+    background: var(--elevado); color: var(--dh-fg);
     font-weight: 500; cursor: pointer;
     box-shadow: var(--sombra);
     transition: background-color 160ms var(--ease-padrao), border-color 160ms var(--ease-padrao),
       box-shadow 200ms var(--ease-padrao), transform 200ms var(--ease-padrao);
   }
-  .botao:hover { background: #fafafa; border-color: var(--color-slate-300); box-shadow: 0 2px 6px rgb(16 24 40 / 0.08); transform: translateY(-1px); }
+  .botao:hover { background: var(--hover); border-color: var(--color-slate-300); box-shadow: 0 2px 6px rgb(16 24 40 / 0.08); transform: translateY(-1px); }
   .botao:active { transform: translateY(0) scale(0.98); box-shadow: var(--sombra); transition-duration: 80ms; }
   .botao:focus-visible { outline: 2px solid var(--color-gelo); outline-offset: 2px; }
   /* o ícone do botão dá um passinho no hover */
   .botao > svg { transition: transform 220ms var(--ease-mola); }
   .botao:hover > svg { transform: translateX(1px) rotate(-6deg) scale(1.08); }
-  .botao-primario { background: var(--color-tinta); border-color: var(--color-tinta); color: #fff; box-shadow: 0 1px 2px rgb(16 24 40 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.12); }
-  .botao-primario:hover { background: #262a33; border-color: #262a33; box-shadow: 0 6px 14px -4px rgb(16 24 40 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.12); }
+  .botao-primario { background: var(--acao); border-color: var(--acao); color: #fff; box-shadow: 0 1px 2px rgb(16 24 40 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.12); }
+  .botao-primario:hover { background: var(--acao-hover); border-color: var(--acao-hover); box-shadow: 0 6px 14px -4px rgb(16 24 40 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.12); }
   .botao-perigo { background: #d92d36; border-color: #d92d36; color: #fff; }
   .botao-perigo:hover { background: #c4242d; border-color: #c4242d; box-shadow: 0 6px 14px -4px rgb(217 45 54 / 0.4); }
 }
@@ -114,6 +154,9 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
 .group:hover .icone-vivo[data-anima="gira"] { animation: gira 700ms var(--ease-padrao); }
 /* o gráfico do Atividade se redesenha */
 .group:hover .icone-vivo[data-anima="traca"] :is(path, polyline) { animation: retracar 700ms var(--ease-padrao) both; }
+/* sol e lua entram girando ao trocar o tema */
+@keyframes tema-entra { from { opacity: 0; transform: rotate(-90deg) scale(0.6); } to { opacity: 1; transform: none; } }
+.tema-entra { animation: tema-entra 380ms var(--ease-mola); }
 /* bolinha de status viva: pulsa devagar enquanto há problema */
 .ponto-vivo { animation: pisca 1.6s ease-in-out infinite; }
 
@@ -127,7 +170,7 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
   overflow: hidden;
   border: 1px solid var(--linha);
   border-radius: 16px;
-  background: #fff;
+  background: var(--elevado);
   box-shadow: var(--sombra-alta);
   color: var(--dh-fg);
   opacity: 0;

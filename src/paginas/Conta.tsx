@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { SignIn } from '../designs/sign-in';
-import { Aviso, Botao, Cartao, Entrada, Giro, Rotulo, Titulo } from '../components/ui';
+import { Aviso, BotaoTema, Botao, Cartao, Entrada, Giro, Rotulo, Titulo } from '../components/ui';
 import { api, mensagem } from '../lib/api';
 import { useEu } from '../lib/consultas';
 
@@ -28,7 +28,7 @@ export function Entrar() {
       navegar(r.trocarSenha ? '/trocar-senha' : destino(busca.get('voltar')), { replace: true });
     } catch (err) { setErro(mensagem(err)); setEnviando(false); }
   };
-  return <><FundoPontos /><SignIn onSubmit={enviar} erro={erro} enviando={enviando} /></>;
+  return <><FundoPontos /><BotaoTema className="fixed top-4 right-4 z-20" /><SignIn onSubmit={enviar} erro={erro} enviando={enviando} /></>;
 }
 
 function FormSenha({ aoTerminar, botao }: { aoTerminar: () => void; botao: string }) {
@@ -70,7 +70,7 @@ export function TrocarSenha() {
       <FundoPontos />
       <div className="relative z-10 flex min-h-screen items-center justify-center p-4">
         <Cartao className="w-full max-w-md">
-          <img src="/marcas/logo-congelart.png" alt="Congelart" className="h-10 w-auto" />
+          <img src="/marcas/logo-congelart.png" alt="Congelart" className="dark:hidden h-10 w-auto" /><img src="/marcas/logo-congelart-clara.png" alt="Congelart" className="hidden dark:block h-10 w-auto" />
           <h1 className="mt-6 text-xl font-medium text-tinta">Crie a sua senha</h1>
           <p className="mt-1 mb-4 text-sm text-slate-600">{eu.data ? `${eu.data.nome}, você` : 'Você'} está usando uma senha temporária. Crie uma senha só sua para continuar.</p>
           <FormSenha botao="Salvar e continuar" aoTerminar={() => { qc.invalidateQueries({ queryKey: ['eu'] }); navegar('/', { replace: true }); }} />

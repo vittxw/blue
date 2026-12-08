@@ -12,7 +12,7 @@
   overflow: hidden;
   border: 0;
   border-radius: 1.3em;
-  background: #fff;
+  background: var(--elevado, #fff);
   box-shadow: 0 0 0 1px var(--linha, #e6e7ea), 0 4px 14px -4px rgb(16 24 40 / 0.12);
   color: var(--dh-fg, #111318);
   font: inherit;

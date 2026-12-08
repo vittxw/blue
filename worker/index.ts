@@ -7,7 +7,6 @@ import { secureHeaders } from 'hono/secure-headers';
 import { abrirBanco } from './lib/db';
 import { carregarUsuario, ipDe, limitar, type Ambiente } from './lib/contexto';
 import { ErroHttp } from './lib/erros';
-import { aplicarSegredos } from './lib/segredos';
 import { rotasAdmin } from './rotas/admin';
 import { auth } from './rotas/auth';
 import { rotasContaAzul } from './rotas/contaazul';
@@ -36,7 +35,6 @@ app.use(async (c, next) => {
   }
 });
 app.use(carregarUsuario);
-app.use(aplicarSegredos); // chaves coladas pela tela completam o env (as da Cloudflare valem mais)
 app.use(async (c, next) => {
   await limitar(c, c.env.LIMITE_GERAL, c.var.usuario?.id ?? `ip:${c.var.ip}`);
   // quem precisa trocar a senha temporária só pode fazer isso (e sair)

@@ -48,9 +48,9 @@ export function Inicio() {
       {/* cabeçalho do site antigo: marcas, título e selos de conexão / leitura */}
       <section className="superficie realce flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl p-4 sm:p-5">
         <div className="flex items-center gap-4">
-          <img src="/marcas/logo-congelart.png" alt="Congelart Alimentos" className="h-11 w-auto" />
+          <img src="/marcas/logo-congelart.png" alt="Congelart Alimentos" className="dark:hidden h-11 w-auto" /><img src="/marcas/logo-congelart-clara.png" alt="Congelart Alimentos" className="hidden dark:block h-11 w-auto" />
           <span className="h-9 w-px bg-tinta/10" />
-          <img src="/marcas/logo-romeiro.png" alt="Romeiro Soluções Empresariais" className="h-9 w-auto" />
+          <img src="/marcas/logo-romeiro.png" alt="Romeiro Soluções Empresariais" className="dark:hidden h-9 w-auto" /><img src="/marcas/logo-romeiro-clara.png" alt="Romeiro Soluções Empresariais" className="hidden dark:block h-9 w-auto" />
         </div>
         <div className="min-w-[220px] flex-1">
           <h1 className="text-xl font-medium text-tinta">Início <span className="font-normal text-slate-500">· Congelart → Conta Azul</span></h1>
@@ -173,7 +173,7 @@ export function Inicio() {
 function Selo({ cor, children, title }: { cor: 'ok' | 'ruim' | 'atencao' | 'neutro'; children: ReactNode; title?: string }) {
   const ponto = { ok: 'bg-emerald-400', ruim: 'bg-red-400', atencao: 'bg-amber-300', neutro: 'bg-marca-500' }[cor];
   return (
-    <span title={title} className={cx('inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium', cor === 'neutro' ? 'border-marca-500/20 bg-marca-500/[0.07] text-gelo' : 'border-tinta/15 bg-white text-slate-700')}>
+    <span title={title} className={cx('inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium', cor === 'neutro' ? 'border-marca-500/20 bg-marca-500/[0.07] text-gelo' : 'border-tinta/15 bg-[var(--elevado)] text-slate-700')}>
       <span className={cx('size-1.5 rounded-full', ponto)} />{children}
     </span>
   );

@@ -7,7 +7,6 @@ import { auditoria, configuracoes } from '../db/schema';
 import { exigirAdmin, lerConfig, limitar, registrar, usuario, type Ambiente } from '../lib/contexto';
 import { falha } from '../lib/erros';
 import { listarModelos, testarModelos } from '../leitura/ia';
-import { gravarSegredo, NOMES_SEGREDOS, situacaoSegredos } from '../lib/segredos';
 
 export const rotasAdmin = new Hono<Ambiente>()
   .get('/config', async (c) => {
@@ -24,30 +23,6 @@ export const rotasAdmin = new Hono<Ambiente>()
       .onConflictDoUpdate({ target: configuracoes.chave, set: { valor, atualizadoPor: u.nome, atualizadoEm: new Date() } });
     await registrar(c, 'config.alterada', null, valor);
     return c.json(valor);
-  })
-
-  // chaves de acesso coladas pela tela: a leitura só diz se estão configuradas (nunca o valor)
-  .get('/config/segredos', async (c) => {
-    exigirAdmin(c);
-    return c.json({ podeGravar: !!c.env.CHAVE_CRIPTOGRAFIA, segredos: await situacaoSegredos(c.env, c.var.db) });
-  })
-
-  .put('/config/segredos', async (c) => {
-    const u = exigirAdmin(c);
-    await limitar(c, c.env.LIMITE_IA, `segredos:${u.id}`);
-    const r = z.object({
-      nome: z.enum(NOMES_SEGREDOS),
-      // vazio/null = apagar; chave de verdade não tem espaço nem quebra de linha
-      valor: z.string().trim().max(500).regex(/^\S*$/, 'A chave não pode ter espaços.').nullable(),
-    }).safeParse(await c.req.json().catch(() => null));
-    if (!r.success) falha(400, r.error!.issues[0]?.message || 'Dados inválidos.');
-    const { nome, valor } = r.data!;
-    if (!c.env.CHAVE_CRIPTOGRAFIA) falha(503, 'Falta a CHAVE_CRIPTOGRAFIA (no .env ou nos segredos do Worker): sem ela não dá para guardar chaves com segurança.');
-    const situacao = await situacaoSegredos(c.env, c.var.db);
-    if (situacao[nome].origem === 'cloudflare') falha(409, `${nome} está nos segredos da Cloudflare e vale mais que a tela. Troque por lá.`);
-    await gravarSegredo(c.env, c.var.db, nome, valor || null, u.nome);
-    await registrar(c, valor ? 'segredo.gravado' : 'segredo.apagado', nome); // sem o valor
-    return c.json({ ok: true, segredos: await situacaoSegredos(c.env, c.var.db) });
   })
 
   .get('/ia/modelos', async (c) => {

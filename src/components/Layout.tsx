@@ -13,7 +13,7 @@ import { avisar, foiMeu, limparAvisos, marcarLidos, useIlha } from '../lib/ilha'
 import { ErrorCard } from '../designs/error-pages';
 import { api, ErroApi, mensagem } from '../lib/api';
 import { useEu, usePedidos, useStatusCA } from '../lib/consultas';
-import { cx, Esqueleto, EsqueletoCartoes, EsqueletoLinhas } from './ui';
+import { BotaoTema, cx, Esqueleto, EsqueletoCartoes, EsqueletoLinhas } from './ui';
 
 // anima: o jeito que o ícone se mexe no hover (estilos .icone-vivo em src/index.css)
 type Anima = 'pula' | 'folheia' | 'volta' | 'empilha' | 'balanca' | 'acena' | 'gira' | 'traca';
@@ -77,10 +77,11 @@ export function Layout() {
       <FundoPontos />
       <div className="relative z-10 min-h-screen lg:pl-[264px]">
         {/* topo no celular */}
-        <div className="sticky top-0 z-30 flex items-center gap-3 h-14 border-b border-tinta/[0.08] bg-[#f4f4f5]/85 px-4 backdrop-blur lg:hidden">
+        <div className="sticky top-0 z-30 flex items-center gap-3 h-14 border-b border-tinta/[0.08] bg-[var(--fundo)]/85 px-4 backdrop-blur lg:hidden">
           <button type="button" aria-label="Abrir menu" onClick={() => setMenuAberto(true)} className="rounded-lg p-2 text-tinta hover:bg-tinta/[0.08]"><Menu className="size-5" /></button>
-          <img src="/marcas/logo-congelart.png" alt="" className="h-7 w-auto" />
+          <img src="/marcas/logo-congelart.png" alt="" className="dark:hidden h-7 w-auto" /><img src="/marcas/logo-congelart-clara.png" alt="" className="hidden dark:block h-7 w-auto" />
           <span className="truncate text-sm font-medium text-tinta">Pedidos · Conta Azul</span>
+          <BotaoTema className="ml-auto" />
         </div>
         {menuAberto && <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setMenuAberto(false)} />}
         <aside className={cx('fixed inset-y-0 left-0 z-50 w-[264px] max-w-[85vw] transition-transform duration-300 ease-[var(--ease-padrao)] lg:translate-x-0', menuAberto ? 'translate-x-0' : '-translate-x-full')}>
@@ -227,6 +228,7 @@ function Navegacao({ fechar }: { fechar: () => void }) {
     <nav className="flex h-full flex-col overflow-y-auto bg-[var(--lateral)] p-3 max-lg:border-r max-lg:border-tinta/[0.08]">
       <div className="flex items-center gap-1">
         <MenuMarca />
+        <BotaoTema />
         <button type="button" onClick={fechar} aria-label="Fechar menu" className="rounded-lg p-2 text-slate-500 hover:bg-tinta/[0.08] lg:hidden"><X className="size-4" /></button>
       </div>
       <BuscaRapida />
@@ -254,12 +256,12 @@ function Navegacao({ fechar }: { fechar: () => void }) {
             <p className="mt-1 text-xs leading-5 text-slate-600">
               {!status.data ? 'Não consegui ver a conexão agora; tento de novo em instantes.'
                 : status.data.conectado ? `Conectado${status.data.conectadoPor ? ` por ${status.data.conectadoPor}` : ''}. Orçamentos e buscas funcionando.`
-                : !status.data.configurado ? (admin ? 'Faltam as chaves do aplicativo (na Cloudflare ou em Configurações).' : 'Peça a um administrador para configurar.')
+                : !status.data.configurado ? (admin ? 'Faltam CA_CLIENT_ID e CA_CLIENT_SECRET nos segredos da Cloudflare.' : 'Peça a um administrador para configurar.')
                 : status.data.erro || (admin ? 'Conecte para importar pedidos e criar orçamentos.' : 'Peça a um administrador para conectar.')}
             </p>
-            {status.data && !status.data.conectado && admin && (
-              <NavLink to={status.data.configurado ? '/conta-azul' : '/configuracoes'} className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-lg botao botao-primario h-8 text-xs">
-                {status.data.configurado ? 'Conectar agora' : 'Configurar as chaves'}
+            {status.data && status.data.configurado && !status.data.conectado && admin && (
+              <NavLink to="/conta-azul" className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-lg botao botao-primario h-8 text-xs">
+                Conectar agora
               </NavLink>
             )}
           </div>
@@ -284,7 +286,7 @@ function Link({ item, selo }: { item: Item; selo?: ReactNode }) {
     <li>
       <NavLink to={item.para} end={item.para === '/'}
         className={({ isActive }) => cx('group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors',
-          isActive ? 'relative bg-white font-medium text-tinta before:absolute before:inset-y-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-marca-500 shadow-[0_1px_2px_rgb(16_24_40/0.06)] ring-1 ring-tinta/[0.07]' : 'text-slate-600 hover:bg-tinta/[0.045] hover:text-tinta')}>
+          isActive ? 'relative bg-[var(--elevado)] font-medium text-tinta before:absolute before:inset-y-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-marca-500 shadow-[0_1px_2px_rgb(16_24_40/0.06)] ring-1 ring-tinta/[0.07]' : 'text-slate-600 hover:bg-tinta/[0.045] hover:text-tinta')}>
         <Icone data-anima={item.anima} className="icone-vivo size-4 shrink-0 text-slate-500 transition-colors group-hover:text-tinta group-aria-[current=page]:text-gelo" strokeWidth={1.75} />
         <span>{item.rotulo}</span>
         {selo}
@@ -315,7 +317,7 @@ function MenuMarca() {
     <div ref={ref} className="relative min-w-0 flex-1">
       <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}
         className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-tinta/[0.06]">
-        <img src="/marcas/logo-congelart.png" alt="Congelart" className="h-8 w-auto shrink-0" />
+        <img src="/marcas/logo-congelart.png" alt="Congelart" className="dark:hidden h-8 w-auto shrink-0" /><img src="/marcas/logo-congelart-clara.png" alt="Congelart" className="hidden dark:block h-8 w-auto shrink-0" />
         <span className="min-w-0 flex-1 border-l border-tinta/10 pl-2.5 leading-tight">
           <span className="block truncate text-[13px] font-medium text-tinta" title={eu.nome}>{eu.nome}</span>
           <span className="block truncate text-[11px] text-slate-500">{eu.papel === 'admin' ? 'Administrador' : 'Operador'}</span>
@@ -390,7 +392,7 @@ function BuscaRapida() {
           if (e.key === 'Enter' && resultados[ativo]) ir(resultados[ativo].para);
           if (e.key === 'Escape') { setQ(''); ref.current?.blur(); }
         }}
-        className="h-9 w-full rounded-lg border border-tinta/10 bg-white pr-8 pl-8 text-sm text-tinta outline-none transition-colors placeholder:text-slate-500 focus:border-gelo focus:ring-2 focus:ring-gelo/25 [&::-webkit-search-cancel-button]:hidden" />
+        className="h-9 w-full rounded-lg border border-tinta/10 bg-[var(--elevado)] pr-8 pl-8 text-sm text-tinta outline-none transition-colors placeholder:text-slate-500 focus:border-gelo focus:ring-2 focus:ring-gelo/25 [&::-webkit-search-cancel-button]:hidden" />
       <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-tinta/10 bg-tinta/[0.03] px-1.5 font-mono text-[11px] text-slate-500">/</kbd>
       {foco && q.trim() && (
         <div className="absolute inset-x-0 top-full z-50 mt-1 max-h-80 overflow-auto rounded-xl border border-tinta/10 bg-[var(--elevado)] py-1 text-sm shadow-lg shadow-black/[0.08]">

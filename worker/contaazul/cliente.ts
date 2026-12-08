@@ -22,7 +22,7 @@ export const urlLogin = (env: Env, estado: string) => `${AUTH_URL}?${new URLSear
 type RespostaToken = { access_token: string; refresh_token?: string; expires_in?: number };
 
 async function pedirToken(env: Env, params: Record<string, string>): Promise<RespostaToken> {
-  if (!env.CA_CLIENT_ID || !env.CA_CLIENT_SECRET) throw new ErroHttp(503, 'O aplicativo do Conta Azul não está configurado: cole o Client ID e o Client Secret em Configurações → Chaves de acesso.');
+  if (!env.CA_CLIENT_ID || !env.CA_CLIENT_SECRET) throw new ErroHttp(503, 'O aplicativo do Conta Azul não está configurado: cadastre CA_CLIENT_ID e CA_CLIENT_SECRET nos segredos do Worker na Cloudflare.');
   let r: Response;
   try {
     r = await fetch(TOKEN_URL, {
@@ -39,7 +39,7 @@ async function pedirToken(env: Env, params: Record<string, string>): Promise<Res
     let dica = '';
     if (/access_revoked/.test(txt)) dica = ' O acesso foi revogado no Conta Azul: conecte de novo.';
     else if (/invalid_refresh_token/.test(txt)) dica = ' A conexão expirou: conecte de novo.';
-    else if (/invalid_client/.test(txt)) dica = ' Confira o Client ID e o Client Secret em Configurações → Chaves de acesso.';
+    else if (/invalid_client/.test(txt)) dica = ' Confira CA_CLIENT_ID e CA_CLIENT_SECRET nos segredos do Worker na Cloudflare.';
     else if (/invalid_grant/.test(txt)) dica = ' O código expirou (vale 3 minutos) ou já foi usado: abra o login do Conta Azul de novo e cole o novo endereço logo em seguida.';
     else if (/redirect/i.test(txt)) dica = ' A CA_REDIRECT_URI precisa ser idêntica à cadastrada no portal do Conta Azul.';
     throw new ErroHttp(r.status === 400 || r.status === 401 ? 400 : 502, `Falha ao obter token do Conta Azul (${r.status}).${dica}`, { detalhe: txt.slice(0, 300) });

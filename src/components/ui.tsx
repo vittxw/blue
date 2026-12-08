@@ -1,8 +1,9 @@
 // Peças pequenas reaproveitadas em todas as telas.
-import { Upload } from 'lucide-react';
+import { Moon, Sun, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { ROTULO, type StatusCasamento } from '../../shared/tipos';
 import { api, mensagem } from '../lib/api';
+import { trocarTema, useTema } from '../lib/tema';
 const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(' ');
 
 type Variante = 'primario' | 'secundario' | 'link' | 'perigo';
@@ -85,10 +86,10 @@ export function Selo({ tipo = 'neutro', children }: { tipo?: TipoSelo; children:
 
 type TipoAviso = 'info' | 'alerta' | 'erro' | 'sucesso';
 const COR_AVISO: Record<TipoAviso, string> = {
-  info: 'border-marca-500/20 bg-[#f3f6ff] text-slate-700',
-  alerta: 'border-sol/35 bg-[#fdf8ea] text-amber-800',
-  erro: 'border-red-600/35 bg-[#fdf2f2] text-red-700',
-  sucesso: 'border-emerald-600/35 bg-[#eefaf3] text-emerald-800',
+  info: 'border-marca-500/20 bg-[#f3f6ff] text-slate-700 dark:bg-[#121a2e]',
+  alerta: 'border-sol/35 bg-[#fdf8ea] text-amber-800 dark:bg-[#221c0c]',
+  erro: 'border-red-600/35 bg-[#fdf2f2] text-red-700 dark:bg-[#2a1416]',
+  sucesso: 'border-emerald-600/35 bg-[#eefaf3] text-emerald-800 dark:bg-[#0f2219]',
 };
 export function Aviso({ tipo = 'info', children, className }: { tipo?: TipoAviso; children: ReactNode; className?: string }) {
   return <div role={tipo === 'erro' ? 'alert' : undefined} className={cx('rounded-xl border px-4 py-3 text-sm leading-6 whitespace-pre-line', COR_AVISO[tipo], className)}>{children}</div>;
@@ -253,6 +254,18 @@ export function Sugestoes<T extends { id: string; nome: string }>({ lista, aoEsc
           className="rounded-md border border-tinta/10 bg-tinta/5 px-2 py-0.5 text-left text-xs text-slate-700 transition-colors hover:border-gelo/50 hover:bg-marca-500/[0.05] hover:text-gelo">{c.nome}</button>
       ))}
     </div>
+  );
+}
+
+// sol/lua: troca entre claro e escuro
+export function BotaoTema({ className }: { className?: string }) {
+  const escuro = useTema() === 'escuro';
+  const Icone = escuro ? Sun : Moon;
+  return (
+    <button type="button" onClick={trocarTema} aria-label={escuro ? 'Usar tema claro' : 'Usar tema escuro'} title={escuro ? 'Tema claro' : 'Tema escuro'}
+      className={cx('group grid size-9 shrink-0 place-items-center rounded-lg text-slate-500 transition-colors hover:bg-tinta/[0.06] hover:text-gelo', className)}>
+      <Icone key={String(escuro)} data-anima="gira" className="icone-vivo tema-entra size-4" strokeWidth={1.75} />
+    </button>
   );
 }
 
