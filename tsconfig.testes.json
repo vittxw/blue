@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.testes.tsbuildinfo",
+    "target": "ES2022",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "types": ["./worker/env.d.ts", "node"]
+  },
+  "include": ["testes", "worker", "shared", "src/lib/estoque.ts", "src/lib/juntar.ts", "src/lib/linhasPdf.ts"]
+}

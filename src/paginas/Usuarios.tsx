@@ -1,6 +1,7 @@
 // Contas da equipe (administradores). Não existe cadastro aberto: quem cria as contas é o administrador.
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import type { Papel } from '../../shared/tipos';
 import { confirmar, perguntar } from '../components/confirmar';
 import { Aviso, Botao, Carregando, Cartao, Entrada, Rotulo, Selecao, Selo, Titulo } from '../components/ui';
@@ -16,6 +17,9 @@ export function Usuarios() {
   const lista = useQuery({ queryKey: ['usuarios'], queryFn: () => api<Usuario[]>('/api/usuarios') });
   const [msg, setMsg] = useState<{ tipo: 'erro' | 'sucesso'; texto: string } | null>(null);
   const [criando, setCriando] = useState(false);
+  // atalho "Criar administrador" do menu: já escolhe o papel e põe o cursor no nome
+  const [busca] = useSearchParams();
+  const paraAdmin = busca.get('papel') === 'admin';
 
   const recarregar = () => qc.invalidateQueries({ queryKey: ['usuarios'] });
   const tentar = async (fn: () => Promise<unknown>, ok?: string) => {
@@ -52,12 +56,13 @@ export function Usuarios() {
       {msg && <Aviso tipo={msg.tipo} className="mb-4">{msg.texto}</Aviso>}
 
       <Cartao className="mb-4">
-        <h2 className="text-sm font-semibold text-tinta">Nova conta</h2>
-        <form onSubmit={criar} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_150px_1fr_auto] lg:items-end">
-          <Rotulo titulo="Nome"><Entrada name="nome" required minLength={2} maxLength={80} /></Rotulo>
+        <h2 className="text-sm font-medium text-tinta">{paraAdmin ? 'Novo administrador' : 'Nova conta'}</h2>
+        {paraAdmin && <p className="mt-1 text-xs text-slate-600">Administradores criam contas, conectam o Conta Azul e mudam as configurações. A pessoa entra em “Entrar com uma conta” com o e-mail e a senha temporária, e cria a própria senha no primeiro acesso.</p>}
+        <form key={paraAdmin ? 'admin' : 'operador'} onSubmit={criar} className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1.2fr_150px_1fr_auto] lg:items-end">
+          <Rotulo titulo="Nome"><Entrada autoFocus={paraAdmin} name="nome" required minLength={2} maxLength={80} /></Rotulo>
           <Rotulo titulo="E-mail"><Entrada name="email" type="email" required maxLength={200} /></Rotulo>
           <Rotulo titulo="Papel">
-            <Selecao name="papel" defaultValue="operador"><option value="operador">Operador</option><option value="admin">Administrador</option></Selecao>
+            <Selecao name="papel" defaultValue={paraAdmin ? 'admin' : 'operador'}><option value="operador">Operador</option><option value="admin">Administrador</option></Selecao>
           </Rotulo>
           <Rotulo titulo="Senha temporária (10+ caracteres)"><Entrada name="senha" type="text" required minLength={10} maxLength={200} autoComplete="off" /></Rotulo>
           <Botao type="submit" variante="primario" disabled={criando}>Criar conta</Botao>
@@ -68,7 +73,7 @@ export function Usuarios() {
       {lista.error && <Aviso tipo="erro">{mensagem(lista.error)}</Aviso>}
       <div className="flex flex-col gap-2">
         {lista.data?.map((u) => (
-          <div key={u.id} className="vidro flex flex-col gap-3 rounded-xl p-4 md:flex-row md:items-center">
+          <div key={u.id} className="superficie flex flex-col gap-3 rounded-xl p-4 md:flex-row md:items-center">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <b className="text-tinta">{u.nome}</b>

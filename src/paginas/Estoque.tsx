@@ -3,40 +3,17 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { produtoConfirmado } from '../../shared/regras';
-import type { ItemEstoque, ProdutoCA, RelatorioEstoque, StatusCasamento } from '../../shared/tipos';
+import type { ItemEstoque, ProdutoCA, RelatorioEstoque } from '../../shared/tipos';
 import { confirmar } from '../components/confirmar';
 import { Aviso, Botao, BuscaContaAzul, Caixinha, Carregando, Cartao, EntradaNumero, Etiqueta, Giro, Sugestoes, Titulo, ZonaArquivo, cx } from '../components/ui';
+import { receber } from '../lib/entrega';
 import { api, ErroApi, mensagem } from '../lib/api';
 import { dataBR, dataHora, fmtN } from '../lib/formato';
 import { baixar, preencherPlanilhaInventario } from '../lib/planilha';
+import { marcadosDe, pendentesDe, preparar, problemas, type Casamento, type Lido } from '../lib/estoque';
 
-type Casamento = { status: StatusCasamento; produto: ProdutoCA | null; candidatos: ProdutoCA[] };
-type Lido = { data: string | null; titulo: string; arquivo: string; modelo?: string; itens: { codigo: string; descricao: string; caixas: number; potes: number; detalhe: string; casamento: Casamento }[] };
 type Historico = { id: string; tipo: string; em: string; usuario: string | null; relatorio: string | null; arquivo: string | null; conferidoEm: string | null; itens: { produto: string; codigo?: string; antes: number | null; pedido: number; depois: number | null; ok: boolean | null; erro: string | null }[] };
 type Msg = { tipo: 'erro' | 'alerta' | 'sucesso'; texto: React.ReactNode } | null;
-
-const preparar = (r: Lido): RelatorioEstoque => ({
-  data: r.data, titulo: r.titulo, arquivo: r.arquivo, modelo: r.modelo,
-  itens: r.itens.map((i) => ({
-    codigo: i.codigo, descricao: i.descricao, caixas: i.caixas, potes: i.potes, detalhe: i.detalhe,
-    codigoPdf: i.codigo, descricaoPdf: i.descricao,
-    produto: i.casamento?.produto || null, status: i.casamento?.status || 'nao_encontrado', candidatos: i.casamento?.candidatos || [],
-    novo: i.potes || i.caixas || 0, marcado: true, resultado: null,
-  })),
-});
-
-const pendentesDe = (rel: RelatorioEstoque | null) => (rel ? rel.itens.filter((i) => !i.resultado?.ok) : []);
-const marcadosDe = (rel: RelatorioEstoque | null) => pendentesDe(rel).filter((i) => i.marcado);
-function problemas(rel: RelatorioEstoque | null) {
-  const l: string[] = [];
-  for (const i of marcadosDe(rel)) {
-    if (!produtoConfirmado(i)) l.push(i.status === 'sugestao'
-      ? `Confirme o produto de “${i.descricao}”${i.codigo ? ` (cód. ${i.codigo})` : ''}: há produtos parecidos, mas não idênticos.`
-      : `“${i.descricao}”${i.codigo ? ` (cód. ${i.codigo})` : ''} NÃO está cadastrado no Conta Azul. Cadastre-o e clique em “Buscar produtos de novo”, escolha outro ou desmarque.`);
-    if (i.novo === '' || !(Number(i.novo) >= 0)) l.push(`Quantidade inválida em “${i.descricao}”.`);
-  }
-  return l;
-}
 
 export function Estoque() {
   const qc = useQueryClient();
@@ -82,6 +59,9 @@ export function Estoque() {
   useEffect(() => () => { if (timer.current) { clearTimeout(timer.current); void gravar(); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- leitura ----------
+  // foto/PDF solto no painel inicial: lê assim que a conferência salva terminar de carregar
+  useEffect(() => { if (!carregado) return; const f = receber('estoque'); if (f?.length) void ler(f[0]); }, [carregado]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const ler = async (f?: File) => {
     if (!f) return;
     if (rel && rel.itens.some((i) => !i.resultado?.ok) && !(await confirmar({ titulo: 'Trocar o relatório?', texto: 'Já existe um relatório em conferência na tela. Trocar pelo novo?', ok: 'Trocar' }))) return;
@@ -217,13 +197,13 @@ export function Estoque() {
             <Botao onClick={rebuscar} disabled={rebuscando}>{rebuscando ? <><Giro /> Buscando…</> : 'Buscar produtos de novo'}</Botao>
           </div>
 
-          <div className="mt-6 rounded-xl border border-marca-100 bg-marca-50/60 p-4">
-            <h3 className="text-sm font-semibold text-tinta">Como lançar no Conta Azul <small className="font-normal text-slate-500">(inventário via planilha — o jeito que o Conta Azul aceita)</small></h3>
+          <div className="mt-6 rounded-xl border border-white/12 bg-white/[0.05] p-4">
+            <h3 className="text-sm font-medium text-tinta">Como lançar no Conta Azul <small className="font-normal text-slate-500">(inventário via planilha — o jeito que o Conta Azul aceita)</small></h3>
             <Passo n={1}>No Conta Azul: <b>Estoque → Inventários → Novo inventário via planilha</b>. Preencha descrição e responsável, clique em <b>Continuar</b>, escolha <b>Adicionar todos os produtos cadastrados</b> e clique em <b>Exportar planilha</b>.</Passo>
             <Passo n={2}>
               Envie aqui a planilha que baixou. O site preenche a coluna “Quantidade inventariada” com os <b>{nMarc}</b> produtos marcados e <b>remove os outros</b> (para não zerar o estoque deles).
               <div className="mt-2">
-                <label className={cx('inline-flex h-9 cursor-pointer items-center rounded-lg bg-marca-600 px-3.5 text-sm font-medium text-white hover:bg-marca-700', (prob.length > 0 || !nMarc || resPlanilha === 'carregando') && 'pointer-events-none opacity-50')}>
+                <label className={cx('inline-flex h-9 cursor-pointer items-center rounded-lg bg-marca-600 px-3.5 text-sm font-medium text-white transition-colors hover:bg-marca-500', (prob.length > 0 || !nMarc || resPlanilha === 'carregando') && 'pointer-events-none opacity-50')}>
                   Enviar planilha do Conta Azul
                   <input type="file" hidden accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={prob.length > 0 || !nMarc}
                     onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void planilha(f); }} />
@@ -240,7 +220,7 @@ export function Estoque() {
         </Cartao>
       )}
 
-      <h2 className="mt-8 mb-3 text-lg font-semibold text-tinta">Histórico de atualizações de estoque</h2>
+      <h2 className="mt-8 mb-3 text-lg font-medium text-tinta">Histórico de atualizações de estoque</h2>
       {historico.data && !historico.data.length && <p className="text-sm text-slate-600">Nenhuma atualização de estoque feita ainda.</p>}
       <div className="flex flex-col gap-2">
         {historico.data?.map((e) => {
@@ -249,7 +229,7 @@ export function Estoque() {
             ? (e.conferidoEm ? <><b>{ok}</b> de {e.itens.length} conferido(s) no Conta Azul</> : `planilha com ${e.itens.length} produto(s) · aguardando conferência`)
             : <><b>{ok}</b> de {e.itens.length} produto(s) atualizados (integração)</>;
           return (
-            <details key={e.id} className="vidro group rounded-xl">
+            <details key={e.id} className="superficie group rounded-xl">
               <summary className="flex cursor-pointer flex-wrap gap-x-6 gap-y-1 px-4 py-3 text-sm text-slate-700">
                 <span>{dataHora(e.em)}</span><span>Relatório {e.relatorio ? dataBR(e.relatorio) : '—'}</span><span>{status}</span><span className="sm:ml-auto">{e.usuario}</span>
               </summary>
@@ -279,7 +259,7 @@ export function Estoque() {
 function Passo({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <div className="mt-3 flex gap-3 text-sm leading-6 text-slate-700">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-marca-600 text-xs font-semibold text-white">{n}</span>
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/10 font-mono text-xs font-medium text-tinta">{n}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -290,8 +270,8 @@ function LinhaEstoque({ i, marcar, novo, escolher }: { i: ItemEstoque; marcar: (
   const atual = i.produto?.estoque;
   const dif = atual != null && i.novo !== '' ? Number(i.novo) - atual : null;
   return (
-    <div className={cx('grid grid-cols-2 gap-2 rounded-xl border border-slate-200/80 bg-white/60 p-3 lg:grid-cols-[28px_80px_minmax(0,1.2fr)_minmax(0,1.5fr)_90px_104px_80px_minmax(0,1fr)] lg:items-start lg:gap-3 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-2.5',
-      feito && 'bg-emerald-50/60', !feito && !i.marcado && 'opacity-55')}>
+    <div className={cx('grid grid-cols-2 gap-2 rounded-xl border border-white/12 bg-white/[0.04] p-3 lg:grid-cols-[28px_80px_minmax(0,1.2fr)_minmax(0,1.5fr)_90px_104px_80px_minmax(0,1fr)] lg:items-start lg:gap-3 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-2.5',
+      feito && 'bg-emerald-400/10', !feito && !i.marcado && 'opacity-55')}>
       <div className="col-span-2 flex items-center gap-2 lg:col-span-1 lg:pt-1">
         {feito ? <span className="text-emerald-700">✓</span> : <Caixinha marcado={i.marcado} aoMudar={marcar} />}
         <b className="text-sm lg:hidden">{i.codigo || '—'}</b>

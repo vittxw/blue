@@ -40,11 +40,11 @@ export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolh
   const mudarItem = (id: string, fn: (i: ItemPedido) => void) => alterar((d) => { const i = d.itens.find((x) => x.id === id); if (i) fn(i); });
 
   return (
-    <article id={`p-${reg.id}`} className={cx('vidro scroll-mt-24 rounded-2xl p-4 transition sm:p-5', feito && 'opacity-75')}>
+    <article id={`p-${reg.id}`} className={cx('superficie scroll-mt-24 rounded-xl p-4 transition sm:p-5', feito && 'opacity-75')}>
       {/* topo */}
       <div className="flex flex-wrap items-end gap-3">
         <Rotulo titulo="Pedido nº" className="w-40">
-          <Entrada value={p.numero} disabled={bloqueado} onChange={(e) => { const v = e.target.value; alterar((d) => { d.numero = v; }); }} className="font-semibold" />
+          <Entrada value={p.numero} disabled={bloqueado} onChange={(e) => { const v = e.target.value; alterar((d) => { d.numero = v; }); }} className="font-medium" />
         </Rotulo>
         <div className="min-w-0 flex-1 truncate pb-2 text-xs text-slate-500">{p.arquivos.length ? `de ${p.arquivos.join(', ')}` : ''}</div>
         <div className="pb-1.5">{estado}</div>
@@ -141,8 +141,8 @@ export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolh
 
 function LinhaItem({ i, bloqueado, mudar, escolher }: { i: ItemPedido; bloqueado: boolean; mudar: (fn: (i: ItemPedido) => void) => void; escolher: (p: ProdutoCA) => void }) {
   return (
-    <div className={cx('rounded-xl border border-slate-200/80 bg-white/60 p-3 md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-2.5', GRADE,
-      i.enviadoNo && 'bg-emerald-50/60 md:bg-emerald-50/40', !i.enviadoNo && !i.selecionado && 'opacity-55')}>
+    <div className={cx('rounded-xl border border-white/12 bg-white/[0.04] p-3 md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-2.5', GRADE,
+      i.enviadoNo && 'bg-emerald-400/10', !i.enviadoNo && !i.selecionado && 'opacity-55')}>
       {/* marcar */}
       <div className="mb-2 flex items-center gap-2 md:mb-0 md:pt-2">
         {i.enviadoNo

@@ -60,7 +60,7 @@ export function Configuracoes() {
 
       <fieldset disabled={!admin} className="flex flex-col gap-4">
         <Cartao>
-          <h2 className="text-sm font-semibold text-tinta">Orçamentos</h2>
+          <h2 className="text-sm font-medium text-tinta">Orçamentos</h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <Rotulo titulo="Forma de pagamento padrão">
               <Selecao value={f.tipoPagamentoPadrao} onChange={(e) => setF({ ...f, tipoPagamentoPadrao: e.target.value as TipoPagamento })}>
@@ -78,8 +78,8 @@ export function Configuracoes() {
 
         <Cartao>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-sm font-semibold text-tinta">Leitura com IA (NVIDIA)</h2>
-            <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', cfg.data!.iaConfigurada ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>
+            <h2 className="text-sm font-medium text-tinta">Leitura com IA (NVIDIA)</h2>
+            <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', cfg.data!.iaConfigurada ? 'bg-emerald-400/15 text-emerald-200' : 'bg-red-400/15 text-red-200')}>
               {cfg.data!.iaConfigurada ? 'chave configurada' : 'falta NVIDIA_API_KEY'}
             </span>
           </div>
@@ -100,7 +100,7 @@ export function Configuracoes() {
             </div>
           )}
           {testes && (
-            <ul className="mt-3 divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white/70 text-sm">
+            <ul className="mt-3 divide-y divide-white/10 rounded-lg border border-white/12 bg-white/[0.05] text-sm">
               {testes.map((t) => (
                 <li key={t.modelo} className="flex flex-wrap items-baseline gap-2 px-3 py-2">
                   <span className={t.ok ? 'text-emerald-700' : 'text-red-700'}>{t.ok ? '✓' : '✗'}</span>
@@ -114,7 +114,7 @@ export function Configuracoes() {
           {disponiveis && (
             <details className="mt-3 text-sm" open>
               <summary className="cursor-pointer text-slate-700">{disponiveis.length} modelos disponíveis na sua chave</summary>
-              <ul className="mt-2 max-h-64 overflow-auto rounded-lg border border-slate-200 bg-white/70 p-2 font-mono text-xs leading-5">
+              <ul className="mt-2 max-h-64 overflow-auto rounded-lg border border-white/12 bg-white/[0.05] p-2 font-mono text-xs leading-5">
                 {disponiveis.map((m) => <li key={m}>{m}</li>)}
               </ul>
             </details>

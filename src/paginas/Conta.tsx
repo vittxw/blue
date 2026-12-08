@@ -1,4 +1,4 @@
-// Login (design "Sign-in page"), troca de senha obrigatória e "Minha conta".
+// Login, troca de senha obrigatória e "Minha conta".
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -28,7 +28,7 @@ export function Entrar() {
       navegar(r.trocarSenha ? '/trocar-senha' : destino(busca.get('voltar')), { replace: true });
     } catch (err) { setErro(mensagem(err)); setEnviando(false); }
   };
-  return <SignIn onSubmit={enviar} erro={erro} enviando={enviando} />;
+  return <><FundoOnda /><SignIn onSubmit={enviar} erro={erro} enviando={enviando} /></>;
 }
 
 function FormSenha({ aoTerminar, botao }: { aoTerminar: () => void; botao: string }) {
@@ -70,8 +70,8 @@ export function TrocarSenha() {
       <FundoOnda />
       <div className="relative z-10 flex min-h-screen items-center justify-center p-4">
         <Cartao className="w-full max-w-md">
-          <img src="/marcas/logo-congelart.png" alt="Congelart" className="h-10 w-auto" />
-          <h1 className="mt-4 text-xl font-semibold text-tinta">Crie a sua senha</h1>
+          <img src="/marcas/logo-congelart-clara.png" alt="Congelart" className="h-10 w-auto" />
+          <h1 className="mt-6 text-xl font-medium text-tinta">Crie a sua senha</h1>
           <p className="mt-1 mb-4 text-sm text-slate-600">{eu.data ? `${eu.data.nome}, você` : 'Você'} está usando uma senha temporária. Crie uma senha só sua para continuar.</p>
           <FormSenha botao="Salvar e continuar" aoTerminar={() => { qc.invalidateQueries({ queryKey: ['eu'] }); navegar('/', { replace: true }); }} />
         </Cartao>
@@ -96,7 +96,7 @@ export function MinhaConta() {
       {eu.semLogin ? (
         <Aviso tipo="alerta" className="mt-4">O login está desligado por enquanto: todos entram como “Equipe”. Para exigir login, troque EXIGIR_LOGIN para "sim" no wrangler.jsonc depois de criar as contas em Usuários.</Aviso>
       ) : <Cartao className="mt-4">
-        <h2 id="senha" className="mb-3 scroll-mt-6 text-sm font-semibold text-tinta">Trocar senha</h2>
+        <h2 id="senha" className="mb-3 scroll-mt-6 text-sm font-medium text-tinta">Trocar senha</h2>
         <FormSenha botao="Trocar senha" aoTerminar={() => {}} />
       </Cartao>}
     </div>

@@ -22,19 +22,19 @@ export function Confirmacoes() {
   const invalido = !!p?.campo && valor.length < (p.campo.minimo ?? 1);
   return (
     <dialog ref={ref} onCancel={(e) => { e.preventDefault(); fechar(null); }}
-      className="m-auto w-[min(92vw,440px)] rounded-2xl border border-slate-200 bg-white p-0 text-tinta shadow-2xl backdrop:bg-tinta/40 backdrop:backdrop-blur-sm">
+      className="m-auto w-[min(92vw,440px)] rounded-2xl border border-white/10 bg-[var(--elevado)] p-0 text-tinta shadow-lg shadow-black/50 backdrop:bg-black/70">
       {p && (
         <form method="dialog" className="p-5" onSubmit={(e) => { e.preventDefault(); if (!invalido) fechar(p.campo ? valor : ''); }}>
-          <h2 className="text-base font-semibold">{p.titulo}</h2>
+          <h2 className="text-base font-medium">{p.titulo}</h2>
           {p.texto && <p className="mt-2 text-sm leading-6 whitespace-pre-line text-slate-600">{p.texto}</p>}
           {p.campo && (
             <label className="mt-4 flex flex-col gap-1">
               <span className="text-xs font-medium text-slate-600">{p.campo.rotulo}</span>
               <Entrada autoFocus type={p.campo.tipo || 'text'} value={valor} onChange={(e) => setValor(e.target.value)} />
-              {p.campo.minimo && <span className="text-xs text-slate-500">Pelo menos {p.campo.minimo} caracteres.</span>}
+              {p.campo.minimo && <span className="text-xs text-slate-500">Pelo menos {p.campo.minimo} caracteres</span>}
             </label>
           )}
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <Botao onClick={() => fechar(null)}>{p.cancelar || 'Cancelar'}</Botao>
             <Botao type="submit" variante={p.perigo ? 'perigo' : 'primario'} disabled={invalido} autoFocus={!p.campo}>{p.ok || 'Confirmar'}</Botao>
           </div>

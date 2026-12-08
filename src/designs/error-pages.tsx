@@ -31,7 +31,6 @@ export function ErrorCard(props: Parameters<typeof ErrorPage>[0]) {
   return (
     <section className="dh-oops">
       <div className="dh-oops-card">
-        <div />
         <ErrorPage {...props} />
       </div>
     </section>

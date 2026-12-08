@@ -6,26 +6,17 @@ import { aEnviar, chaveItem, completo, itemOk, marcados, pendencias, pronto } fr
 import type { DadosPedido, PedidoRegistro, ProdutoCA } from '../../shared/tipos';
 import { confirmar } from '../components/confirmar';
 import { Aviso, Botao, Caixinha, Carregando, Giro, Selecao, Titulo, ZonaArquivo } from '../components/ui';
+import { receber } from '../lib/entrega';
+import { marcarMeu, naIlha } from '../lib/ilha';
 import { api, ErroApi, mensagem } from '../lib/api';
 import { usePedidos, useStatusCA } from '../lib/consultas';
+import { juntar } from '../lib/juntar';
 import { PedidoCartao } from './PedidoCartao';
 
 type Casamento = { status: DadosPedido['statusCliente']; produto: ProdutoCA | null; candidatos: ProdutoCA[] };
 type RespostaEnvio = { ok: true; repetido: boolean; numeroVenda: string; total: number; pedido: PedidoRegistro };
 
 const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
-
-// Outra pessoa salvou o mesmo pedido antes: vale o que foi mexido aqui, mas os envios feitos lá não se perdem.
-function juntar(meu: DadosPedido, servidor: DadosPedido): DadosPedido {
-  const d = structuredClone(meu);
-  const doServidor = new Map(servidor.itens.map((i) => [i.id, i]));
-  for (const i of d.itens) {
-    const s = doServidor.get(i.id);
-    if (s?.enviadoNo && !i.enviadoNo) { i.enviadoNo = s.enviadoNo; i.selecionado = false; }
-  }
-  if (servidor.envios.length > d.envios.length) d.envios = servidor.envios;
-  return d;
-}
 
 export function Pedidos() {
   const qc = useQueryClient();
@@ -54,10 +45,11 @@ export function Pedidos() {
   useLayoutEffect(() => { listaRef.current = lista; });
 
   const gravarLocais = (novo: Record<string, PedidoRegistro>) => { locaisRef.current = novo; setLocais(novo); };
-  const atualizarCache = (r: PedidoRegistro) => qc.setQueryData<PedidoRegistro[]>(['pedidos'], (l) => {
+  const minhasVersoes = useRef(new Set<string>()); // versões que esta tela mesma gravou
+  const atualizarCache = (r: PedidoRegistro) => { minhasVersoes.current.add(`${r.id}:${r.versao}`); qc.setQueryData<PedidoRegistro[]>(['pedidos'], (l) => {
     const atual = l || [];
     return atual.some((p) => p.id === r.id) ? atual.map((p) => (p.id === r.id ? r : p)) : [...atual, r];
-  });
+  }); };
 
   // quando o servidor já tem a versão desta tela, a cópia local não é mais necessária
   useEffect(() => {
@@ -172,13 +164,23 @@ export function Pedidos() {
     if (!pdfs.length) return;
     setImportando(true); setAvisos(null);
     try {
-      const leituras = [];
-      const { lerPdf } = await import('../lib/leitura');
-      for (const f of pdfs) leituras.push(await lerPdf(f));
-      const fd = new FormData();
-      pdfs.forEach((f) => fd.append('arquivos', f));
-      fd.append('leituras', JSON.stringify(leituras));
-      const r = await api<{ metodo: string; avisos: string[]; pedidos: PedidoRegistro[] }>('/api/pedidos/importar', { form: fd });
+      const r = await naIlha(pdfs.length === 1 ? 'Lendo o PDF' : `Lendo ${pdfs.length} PDFs`, async () => {
+        const leituras = [];
+        const { lerPdf } = await import('../lib/leitura');
+        for (const f of pdfs) leituras.push(await lerPdf(f));
+        const fd = new FormData();
+        pdfs.forEach((f) => fd.append('arquivos', f));
+        fd.append('leituras', JSON.stringify(leituras));
+        return api<{ metodo: string; avisos: string[]; pedidos: PedidoRegistro[] }>('/api/pedidos/importar', { form: fd });
+      }, {
+        tempo: 6000,
+        pronto: (r) => {
+          r.pedidos.forEach((p) => marcarMeu(p.id));
+          if (!r.pedidos.length) return null;
+          return { texto: r.pedidos.length === 1 ? `Pedido ${r.pedidos[0].dados.numero} importado` : `${r.pedidos.length} pedidos importados`, detalhe: [...new Set(r.pedidos.map((p) => p.dados.cliente?.nome || p.dados.clientePdf.nome))].join(', '), para: '/pedidos' };
+        },
+        erro: (e) => ({ texto: 'Não deu para importar o PDF', detalhe: mensagem(e), para: '/pedidos' }),
+      });
       for (const p of r.pedidos) {
         atualizarCache(p);
         // o pedido foi substituído pelo novo PDF: descarta a cópia local antiga
@@ -191,6 +193,20 @@ export function Pedidos() {
       setAvisos({ tipo: 'erro', texto: e instanceof ErroApi && e.status === 0 ? 'Perdi a conexão com o site. Confira a internet e tente de novo.' : mensagem(e) });
     } finally { setImportando(false); }
   };
+
+  // PDFs soltos no painel inicial chegam aqui e são importados na hora
+  useEffect(() => { const f = receber('pedidos'); if (f?.length) void importar(f); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // outra pessoa mudou a lista (atualização automática a cada 15 s): mostra quem, como no site antigo
+  const vistos = useRef<Map<string, number> | null>(null);
+  useEffect(() => {
+    if (!servidor) return;
+    const antes = vistos.current;
+    vistos.current = new Map(servidor.map((p) => [p.id, p.versao]));
+    if (!antes || sujos.current.size || salvando.current.size) return;
+    const mudados = servidor.filter((p) => (antes.get(p.id) ?? -1) < p.versao && !minhasVersoes.current.has(`${p.id}:${p.versao}`));
+    if (mudados.length) setSalvo(`atualizado por ${[...new Set(mudados.map((p) => p.atualizadoPor || 'outra pessoa'))].join(', ')} às ${hora()}`);
+  }, [servidor]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- buscar produtos/cliente de novo ----------
   const rebuscar = async (id: string) => {
@@ -222,14 +238,22 @@ export function Pedidos() {
       const itensIds = marcados(p.dados).map((i) => i.id);
       if (!chaves.current.has(id)) chaves.current.set(id, crypto.randomUUID());
       const chave = chaves.current.get(id)!;
+      const nomeCliente = p.dados.cliente?.nome || p.dados.clientePdf.nome;
+      const fimEnvio = {
+        tempo: 5000,
+        pronto: (r: RespostaEnvio) => { marcarMeu(r.numeroVenda); return { texto: r.repetido ? `Orçamento nº ${r.numeroVenda} já existia` : `Orçamento nº ${r.numeroVenda} criado`, detalhe: `Pedido ${p.dados.numero} · ${nomeCliente}`, para: '/historico' }; },
+        // item já enviado antes: quem decide é a pergunta que aparece em seguida, não é erro
+        erro: (e: unknown) => e instanceof ErroApi && e.status === 409 && e.dados.duplicado && !silencioso ? null
+          : { texto: `Orçamento do pedido ${p.dados.numero} não saiu`, detalhe: mensagem(e), para: `/pedidos#p-${id}` },
+      };
       let r: RespostaEnvio;
       try {
-        r = await api<RespostaEnvio>(`/api/pedidos/${id}/enviar`, { corpo: { chave, forcar: false, itensIds } });
+        r = await naIlha('Criando orçamento no Conta Azul', () => api<RespostaEnvio>(`/api/pedidos/${id}/enviar`, { corpo: { chave, forcar: false, itensIds } }), fimEnvio);
       } catch (e) {
         if (!(e instanceof ErroApi && e.status === 409 && e.dados.duplicado) || silencioso) throw e;
         const ok = await confirmar({ titulo: 'Itens já enviados antes', texto: `${e.message}\n\nCriar outro orçamento mesmo assim?`, ok: 'Criar mesmo assim' });
         if (!ok) throw new Error('Envio cancelado: item(ns) já enviados antes.');
-        r = await api<RespostaEnvio>(`/api/pedidos/${id}/enviar`, { corpo: { chave, forcar: true, itensIds } });
+        r = await naIlha('Criando orçamento no Conta Azul', () => api<RespostaEnvio>(`/api/pedidos/${id}/enviar`, { corpo: { chave, forcar: true, itensIds } }), fimEnvio);
       }
       chaves.current.delete(id);
       // o servidor devolve o pedido já com os itens marcados como enviados
@@ -319,7 +343,7 @@ export function Pedidos() {
       {consulta.error && <Aviso tipo="erro" className="mt-4">{mensagem(consulta.error)}</Aviso>}
 
       {grupos.length > 0 && (
-        <section className="vidro mt-4 flex flex-wrap items-center gap-2 rounded-2xl px-4 py-3 text-sm">
+        <section className="superficie mt-4 flex flex-wrap items-center gap-2 rounded-xl px-4 py-3 text-sm">
           <b className="text-tinta">Marcar em todos os pedidos:</b>
           <Selecao value={grupos.some(([k]) => k === produtoMassa) ? produtoMassa : ''} onChange={(e) => setProdutoMassa(e.target.value)} className="w-auto max-w-sm">
             <option value="">— escolha um produto —</option>
@@ -332,7 +356,7 @@ export function Pedidos() {
       )}
 
       {lista.length > 0 && (
-        <section className="vidro sticky top-14 z-20 mt-4 flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm lg:top-3">
+        <section className="superficie sticky top-14 z-20 mt-4 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm lg:top-3">
           <div className="text-slate-700">
             <b>{lista.length}</b> pedido(s) · <b>{prontos.length}</b> pronto(s) · <b>{comPend.length}</b> com pendência · <b>{parciais.length}</b> enviado(s) em parte · <b>{enviadosTodos.length}</b> enviado(s) por completo
           </div>

@@ -1,99 +1,268 @@
-// Página inicial: números de orçamentos e atalhos.
+// Painel inicial: a tela principal do site antigo (marca, conexão, tipo de leitura, enviar PDFs, resumo dos pedidos)
+// com o que faltava nele: o que precisa de atenção, números de orçamentos, gráfico por dia e o último estoque.
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight } from 'lucide-react';
-import { Link } from 'react-router';
-import { completo, pendencias, pronto } from '../../shared/regras';
-import { Aviso, Carregando, Cartao, Titulo } from '../components/ui';
+import { AlertTriangle, ArrowRight, Boxes, CheckCircle2, FileText, Plug } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router';
+import { completo, marcados, pendencias, pronto } from '../../shared/regras';
+import type { PedidoRegistro } from '../../shared/tipos';
+import { Aviso, Botao, Cartao, cx, ZonaArquivo } from '../components/ui';
 import { api, mensagem } from '../lib/api';
-import { useEu, usePedidos, useStatusCA } from '../lib/consultas';
-import { brl, dataBR, dataHora } from '../lib/formato';
+import { useConfig, useEu, usePedidos, useStatusCA } from '../lib/consultas';
+import { entregar } from '../lib/entrega';
+import { brl, dataBR, dataHora, plural } from '../lib/formato';
 
 type Painel = {
   hoje: { n: number; total: number }; semana: { n: number; total: number }; mes: { n: number; total: number };
   porDia: { dia: string; n: number; total: number }[];
   ultimos: { pedido: string; numeroVenda: string | null; cliente: string | null; total: number | null; em: string; usuario: string | null }[];
 };
+type HistEstoque = { id: string; em: string; usuario: string | null; relatorio: string | null; arquivo: string | null; conferidoEm: string | null; itens: { ok: boolean | null }[] };
 
 export function Inicio() {
   const eu = useEu().data!;
+  const navegar = useNavigate();
   const painel = useQuery({ queryKey: ['painel'], queryFn: () => api<Painel>('/api/painel'), refetchInterval: 60_000 });
+  const estoque = useQuery({ queryKey: ['estoque-historico'], queryFn: () => api<HistEstoque[]>('/api/estoque/historico') });
+  const conferencia = useQuery({ queryKey: ['estoque-conferencia'], queryFn: () => api<{ relatorio: { itens: unknown[] } | null }>('/api/estoque/conferencia') });
   const pedidos = usePedidos();
   const status = useStatusCA();
+  const config = useConfig();
+
   const lista = pedidos.data || [];
-  const abertos = lista.filter((p) => !completo(p.dados));
-  const prontos = lista.filter((p) => pronto(p.dados)).length;
-  const comPend = abertos.filter((p) => pendencias(p.dados).length).length;
+  const prontos = lista.filter((p) => pronto(p.dados));
+  const comPend = lista.filter((p) => !completo(p.dados) && marcados(p.dados).length && pendencias(p.dados).length);
+  const parciais = lista.filter((p) => !completo(p.dados) && p.dados.itens.some((i) => i.enviadoNo));
+  const enviados = lista.filter((p) => completo(p.dados));
+  const comErro = lista.filter((p) => !completo(p.dados) && p.dados.erroEnvio);
+  const atencao = [...comErro, ...comPend.filter((p) => !comErro.includes(p))];
   const p = painel.data;
+  const ca = status.data;
+  const ultimoEstoque = estoque.data?.[0];
+
+  const soltarPedidos = (f: File[]) => { entregar('pedidos', f); navegar('/pedidos'); };
+  const soltarEstoque = (f: File[]) => { entregar('estoque', f); navegar('/estoque'); };
 
   return (
-    <div>
-      <Titulo titulo={`Olá, ${eu.nome.split(' ')[0]}`} descricao="Resumo dos orçamentos criados e dos pedidos em andamento." />
-      {status.data && !status.data.conectado && (
-        <Aviso tipo="alerta" className="mb-4">O Conta Azul está desconectado. <Link to="/conta-azul" className="font-medium underline">Ver conexão</Link></Aviso>
-      )}
+    <div className="space-y-4">
+      {/* cabeçalho do site antigo: marcas, título e selos de conexão / leitura */}
+      <section className="superficie flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl p-4 sm:p-5">
+        <div className="flex items-center gap-4">
+          <img src="/marcas/logo-congelart-clara.png" alt="Congelart Alimentos" className="h-11 w-auto" />
+          <span className="h-9 w-px bg-white/10" />
+          <img src="/marcas/logo-romeiro-clara.png" alt="Romeiro Soluções Empresariais" className="h-9 w-auto" />
+        </div>
+        <div className="min-w-[220px] flex-1">
+          <h1 className="text-xl font-medium text-tinta">Início <span className="font-normal text-slate-500">· Congelart → Conta Azul</span></h1>
+          <p className="text-sm text-slate-600">Orçamentos a partir dos pedidos e atualização de estoque</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Selo cor={!ca ? 'neutro' : ca.conectado && !ca.erro ? 'ok' : 'ruim'}>
+            {!ca ? (status.error ? 'Conta Azul sem resposta' : 'Verificando…') : ca.conectado && !ca.erro ? 'Conta Azul conectado' : 'Conta Azul desconectado'}
+          </Selo>
+          {config.data && <Selo cor="neutro" title={config.data.iaConfigurada ? 'Os PDFs são lidos pela IA da NVIDIA, com a leitura automática de reserva.' : 'Sem chave da NVIDIA: os PDFs são lidos pelo leitor automático.'}>
+            leitura: {config.data.iaConfigurada ? 'IA' : 'automática'}
+          </Selo>}
+          {eu.semLogin && <Selo cor="atencao" title="Qualquer pessoa com o endereço entra. Ligue o login em EXIGIR_LOGIN.">login desligado</Selo>}
+          {ca && !ca.conectado && ca.configurado && <Botao variante="primario" onClick={() => navegar('/conta-azul')}><Plug className="size-4" /> Conectar ao Conta Azul</Botao>}
+        </div>
+      </section>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Numero titulo="Pedidos em aberto" valor={String(abertos.length)} detalhe={`${prontos} pronto(s) · ${comPend} com pendência`} link="/pedidos" />
-        <Numero titulo="Orçamentos hoje" valor={p ? String(p.hoje.n) : '—'} detalhe={p ? brl(p.hoje.total) : ''} />
-        <Numero titulo="Últimos 7 dias" valor={p ? String(p.semana.n) : '—'} detalhe={p ? brl(p.semana.total) : ''} />
-        <Numero titulo="Últimos 30 dias" valor={p ? String(p.mes.n) : '—'} detalhe={p ? brl(p.mes.total) : ''} />
+      {ca && !ca.configurado && (
+        <Aviso tipo="erro">Falta configurar o acesso ao Conta Azul: preencha <code>CA_CLIENT_ID</code> e <code>CA_CLIENT_SECRET</code> (no <code>.env</code> para testar no computador, ou como segredos do Worker na Cloudflare).</Aviso>
+      )}
+      {ca?.erro && <Aviso tipo="alerta">O Conta Azul pediu para conectar de novo: {ca.erro} <Link to="/conta-azul" className="font-medium underline">Ver conexão</Link></Aviso>}
+
+      {/* enviar arquivos direto daqui, como no site antigo */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ZonaArquivo aceita="application/pdf" multiplo titulo="Arraste os PDFs dos pedidos aqui" detalhe="ou clique para escolher · abre em Pedidos já lendo" aoEscolher={soltarPedidos} />
+        <ZonaArquivo aceita="image/*,application/pdf" titulo="Foto ou PDF do relatório de estoque" detalhe="arraste ou clique · no celular dá para tirar a foto na hora" aoEscolher={soltarEstoque} />
       </div>
 
-      {painel.isLoading && <Carregando />}
-      {painel.error && <Aviso tipo="erro" className="mt-4">{mensagem(painel.error)}</Aviso>}
+      {/* resumo dos pedidos (mesma linha do site antigo) */}
+      <Cartao>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+            <Contagem n={lista.length} rotulo="pedido(s) na tela" />
+            <Contagem n={prontos.length} rotulo="pronto(s)" cor="text-emerald-300" />
+            <Contagem n={comPend.length} rotulo="com pendência" cor={comPend.length ? 'text-amber-300' : undefined} />
+            <Contagem n={parciais.length} rotulo="enviado(s) em parte" />
+            <Contagem n={enviados.length} rotulo="enviado(s) por completo" />
+          </div>
+          <Botao variante="primario" className="sm:ml-auto" onClick={() => navegar('/pedidos')}>
+            {prontos.length ? `Criar ${plural(prontos.length, 'orçamento pronto', 'orçamentos prontos')}` : 'Ver pedidos'}
+          </Botao>
+        </div>
 
-      {p && (
-        <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-          <Cartao>
-            <h2 className="text-sm font-semibold text-tinta">Orçamentos por dia <span className="font-normal text-slate-500">· últimos 14 dias</span></h2>
-            {!p.porDia.length ? <p className="mt-3 text-sm text-slate-600">Nenhum orçamento nesse período.</p> : (
-              <table className="mt-3 w-full text-sm">
-                <tbody>
-                  {[...p.porDia].reverse().map((d) => (
-                    <tr key={d.dia} className="border-b border-slate-100 last:border-0">
-                      <td className="py-1.5 text-slate-600">{dataBR(d.dia)}</td>
-                      <td className="py-1.5 text-right tabular-nums">{d.n}</td>
-                      <td className="py-1.5 text-right text-slate-700 tabular-nums">{brl(d.total)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </Cartao>
+        {pedidos.error && <Aviso tipo="erro" className="mt-3">{mensagem(pedidos.error)}</Aviso>}
+        {!!atencao.length && (
+          <div className="mt-4 border-t border-white/10 pt-3">
+            <h2 className="mb-1 flex items-center gap-2 text-sm font-medium text-tinta"><AlertTriangle className="size-4 text-amber-300" /> Precisa de atenção</h2>
+            <ul className="divide-y divide-white/[0.06]">
+              {atencao.slice(0, 6).map((x) => <LinhaAtencao key={x.id} p={x} />)}
+            </ul>
+            {atencao.length > 6 && <Link to="/pedidos" className="mt-1 inline-block text-xs text-gelo hover:underline">e mais {atencao.length - 6} em Pedidos</Link>}
+          </div>
+        )}
+        {!atencao.length && lista.length > 0 && !pedidos.error && (
+          <p className="mt-3 flex items-center gap-2 text-sm text-slate-600"><CheckCircle2 className="size-4 text-emerald-300" /> Nenhum pedido com pendência</p>
+        )}
+      </Cartao>
+
+      {/* números de orçamentos */}
+      <div className="grid grid-cols-3 gap-2 sm:gap-4">
+        <Numero titulo="Orçamentos hoje" n={p?.hoje.n} total={p?.hoje.total} />
+        <Numero titulo="Últimos 7 dias" n={p?.semana.n} total={p?.semana.total} />
+        <Numero titulo="Últimos 30 dias" n={p?.mes.n} total={p?.mes.total} />
+      </div>
+      {painel.error && <Aviso tipo="erro">{mensagem(painel.error)}</Aviso>}
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <Cartao>
+          <h2 className="text-sm font-medium text-tinta">Orçamentos por dia <span className="font-normal text-slate-500">· últimos 14 dias</span></h2>
+          {p ? <GraficoDias porDia={p.porDia} /> : <div className="mt-3 h-40 rounded-xl bg-white/5" />}
+        </Cartao>
+
+        <div className="grid gap-4">
           <Cartao>
             <div className="flex items-baseline justify-between">
-              <h2 className="text-sm font-semibold text-tinta">Últimos orçamentos</h2>
-              <Link to="/historico" className="text-xs font-medium text-marca-600 hover:underline">ver histórico</Link>
+              <h2 className="text-sm font-medium text-tinta">Últimos orçamentos</h2>
+              <Link to="/historico" className="text-xs font-medium text-gelo hover:underline">Ver histórico</Link>
             </div>
-            {!p.ultimos.length ? <p className="mt-3 text-sm text-slate-600">Nenhum orçamento enviado ainda.</p> : (
-              <ul className="mt-2 divide-y divide-slate-100">
+            {!p ? <div className="mt-3 h-24 rounded-xl bg-white/5" /> : !p.ultimos.length ? <p className="mt-3 text-sm text-slate-600">Nenhum orçamento enviado ainda</p> : (
+              <ul className="mt-2 divide-y divide-white/[0.06]">
                 {p.ultimos.map((u, k) => (
-                  <li key={k} className="flex flex-wrap items-baseline gap-x-3 py-2 text-sm">
-                    <b className="text-tinta">Pedido {u.pedido}</b>
-                    <span className="text-slate-600">nº {u.numeroVenda}</span>
-                    <span className="min-w-0 flex-1 truncate text-slate-700">{u.cliente}</span>
-                    <span className="tabular-nums">{u.total != null ? brl(u.total) : ''}</span>
-                    <span className="w-full text-xs text-slate-500">{dataHora(u.em)} · {u.usuario}</span>
+                  <li key={k} className="py-2 text-sm">
+                    <div className="flex items-baseline gap-3">
+                      <b className="font-mono font-medium text-tinta">nº {u.numeroVenda}</b>
+                      <span className="min-w-0 flex-1 truncate text-slate-700">{u.cliente}</span>
+                      <span className="tabular-nums text-slate-700">{u.total != null ? brl(u.total) : ''}</span>
+                    </div>
+                    <p className="text-xs text-slate-500">Pedido {u.pedido} · {dataHora(u.em)}{u.usuario ? ` · ${u.usuario}` : ''}</p>
                   </li>
                 ))}
               </ul>
             )}
           </Cartao>
+
+          <Cartao>
+            <div className="flex items-baseline justify-between">
+              <h2 className="flex items-center gap-2 text-sm font-medium text-tinta"><Boxes className="size-4 text-slate-500" /> Estoque</h2>
+              <Link to="/estoque" className="text-xs font-medium text-gelo hover:underline">Abrir estoque</Link>
+            </div>
+            {conferencia.data?.relatorio && (
+              <p className="mt-2 text-sm text-amber-200">Há um relatório em conferência com {plural(conferencia.data.relatorio.itens.length, 'item', 'itens')}. <Link to="/estoque" className="underline">Continuar</Link></p>
+            )}
+            {estoque.isLoading ? <div className="mt-3 h-10 rounded-xl bg-white/5" /> : !ultimoEstoque ? (
+              <p className="mt-2 text-sm text-slate-600">Nenhuma atualização de estoque feita ainda</p>
+            ) : (
+              <div className="mt-2 text-sm">
+                <p className="text-slate-700">Última atualização: <b className="text-tinta">{dataHora(ultimoEstoque.em)}</b>{ultimoEstoque.usuario ? ` · ${ultimoEstoque.usuario}` : ''}</p>
+                <p className="text-xs text-slate-500">
+                  {ultimoEstoque.relatorio ? `relatório de ${dataBR(ultimoEstoque.relatorio)} · ` : ''}{plural(ultimoEstoque.itens.length, 'produto', 'produtos')}
+                  {ultimoEstoque.conferidoEm
+                    ? ` · conferido: ${ultimoEstoque.itens.filter((i) => i.ok).length} igual(is), ${ultimoEstoque.itens.filter((i) => i.ok === false).length} diferente(s)`
+                    : ' · ainda não conferido no Conta Azul'}
+                </p>
+              </div>
+            )}
+          </Cartao>
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
-function Numero({ titulo, valor, detalhe, link }: { titulo: string; valor: string; detalhe: string; link?: string }) {
-  const corpo = (
-    <>
-      <p className="text-xs font-medium text-slate-500">{titulo}</p>
-      <p className="mt-1 text-3xl font-semibold tracking-tight text-tinta tabular-nums">{valor}</p>
-      <p className="mt-1 flex items-center gap-1 text-xs text-slate-600">{detalhe}{link && <ArrowRight className="ml-auto size-4 text-marca-600" />}</p>
-    </>
+function Selo({ cor, children, title }: { cor: 'ok' | 'ruim' | 'atencao' | 'neutro'; children: ReactNode; title?: string }) {
+  const ponto = { ok: 'bg-emerald-400', ruim: 'bg-red-400', atencao: 'bg-amber-300', neutro: 'bg-white/40' }[cor];
+  return (
+    <span title={title} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-2.5 text-xs font-medium text-slate-700">
+      <span className={cx('size-1.5 rounded-full', ponto)} />{children}
+    </span>
   );
-  return link
-    ? <Link to={link} className="vidro block rounded-2xl p-5 transition hover:ring-2 hover:ring-marca-200">{corpo}</Link>
-    : <div className="vidro rounded-2xl p-5">{corpo}</div>;
+}
+
+function Contagem({ n, rotulo, cor }: { n: number; rotulo: string; cor?: string }) {
+  return <span className="text-slate-600"><b className={cx('text-base font-medium tabular-nums text-tinta', cor)}>{n}</b> {rotulo}</span>;
+}
+
+function LinhaAtencao({ p }: { p: PedidoRegistro }) {
+  const pend = pendencias(p.dados);
+  const cliente = p.dados.cliente?.nome || p.dados.clientePdf.nome || 'cliente não identificado';
+  const texto = p.dados.erroEnvio || pend[0];
+  return (
+    <li>
+      <Link to={`/pedidos#p-${p.id}`} className="group flex items-start gap-3 rounded-lg px-1 py-2 hover:bg-white/[0.05]">
+        <FileText className={cx('mt-0.5 size-4 shrink-0', p.dados.erroEnvio ? 'text-red-300' : 'text-amber-300')} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm text-tinta"><b className="font-medium">Pedido <span className="font-mono">{p.dados.numero || 'sem nº'}</span></b> <span className="text-slate-600">· {cliente}</span></span>
+          <span className="block truncate text-xs text-slate-500">{p.dados.erroEnvio ? 'Não enviou: ' : ''}{texto}{!p.dados.erroEnvio && pend.length > 1 ? ` (+${pend.length - 1})` : ''}</span>
+        </span>
+        <ArrowRight className="mt-0.5 size-4 shrink-0 text-slate-400 transition-colors group-hover:text-gelo" />
+      </Link>
+    </li>
+  );
+}
+
+function Numero({ titulo, n, total }: { titulo: string; n?: number; total?: number }) {
+  return (
+    <div className="superficie min-w-0 rounded-xl p-3 sm:p-5">
+      <p className="truncate text-xs text-slate-500">{titulo}</p>
+      <p className="mt-2 text-2xl font-medium text-tinta tabular-nums sm:text-3xl">{n ?? '—'}</p>
+      <p className="mt-1 truncate text-xs text-slate-600 tabular-nums">{total != null ? brl(total) : ' '}</p>
+    </div>
+  );
+}
+
+// Uma série só (orçamentos por dia): barras finas com ponta arredondada, sem legenda (o título diz o que é),
+// número só do dia sob o mouse/foco e tabela escondida para leitor de tela.
+function GraficoDias({ porDia }: { porDia: Painel['porDia'] }) {
+  const dias = ultimos14(porDia);
+  const max = Math.max(1, ...dias.map((d) => d.n));
+  const [foco, setFoco] = useState<number | null>(null);
+  const atual = foco != null ? dias[foco] : null;
+  const total = dias.reduce((s, d) => s + d.total, 0);
+  const qtd = dias.reduce((s, d) => s + d.n, 0);
+  if (!qtd) return <p className="mt-3 text-sm text-slate-600">Nenhum orçamento nesse período</p>;
+  return (
+    <div className="mt-3">
+      <p className="h-5 text-xs text-slate-600 tabular-nums">
+        {atual ? <><b className="text-tinta">{dataBR(atual.dia)}</b> · {plural(atual.n, 'orçamento', 'orçamentos')} · {brl(atual.total)}</>
+          : <>{plural(qtd, 'orçamento', 'orçamentos')} · {brl(total)} no período</>}
+      </p>
+      <div className="relative mt-2 h-40" onMouseLeave={() => setFoco(null)}>
+        <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+          {[0, 1, 2].map((k) => <span key={k} className="border-t border-white/[0.06]" />)}
+        </div>
+        <span className="absolute -top-1 right-0 font-mono text-[11px] text-slate-500 tabular-nums">{max}</span>
+        <div className="absolute inset-0 flex items-end gap-[2px]">
+          {dias.map((d, k) => (
+            <button key={d.dia} type="button" aria-label={`${dataBR(d.dia)}: ${d.n} orçamento(s), ${brl(d.total)}`}
+              onMouseEnter={() => setFoco(k)} onFocus={() => setFoco(k)} onBlur={() => setFoco(null)}
+              className="flex h-full flex-1 items-end outline-none">
+              <span className={cx('w-full rounded-t-[4px] transition-colors', !d.n ? 'bg-white/10' : k === dias.length - 1 ? 'bg-marca-500' : foco === k ? 'bg-white/55' : 'bg-white/25')}
+                style={{ height: d.n ? `${Math.max(4, (d.n / max) * 100)}%` : '2px' }} />
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="mt-2 flex justify-between font-mono text-[11px] text-slate-500 tabular-nums">
+        <span>{dataBR(dias[0].dia).slice(0, 5)}</span><span>{dataBR(dias[7].dia).slice(0, 5)}</span><span>hoje</span>
+      </div>
+      <table className="sr-only">
+        <caption>Orçamentos por dia, últimos 14 dias</caption>
+        <tbody>{dias.map((d) => <tr key={d.dia}><td>{dataBR(d.dia)}</td><td>{d.n}</td><td>{brl(d.total)}</td></tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
+
+// completa os dias sem orçamento (o servidor só manda os dias que tiveram)
+function ultimos14(porDia: Painel['porDia']) {
+  const mapa = new Map(porDia.map((d) => [d.dia, d]));
+  const fmt = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }); // YYYY-MM-DD
+  return Array.from({ length: 14 }, (_, k) => {
+    const dia = fmt.format(new Date(Date.now() - (13 - k) * 86_400_000));
+    return mapa.get(dia) ?? { dia, n: 0, total: 0 };
+  });
 }

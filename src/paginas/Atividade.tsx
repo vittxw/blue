@@ -37,7 +37,7 @@ export function Atividade() {
       {q.isLoading && <Carregando />}
       {q.error && <Aviso tipo="erro">{mensagem(q.error)}</Aviso>}
       {q.data && (
-        <ul className="vidro divide-y divide-slate-100 overflow-hidden rounded-2xl">
+        <ul className="superficie divide-y divide-slate-100 overflow-hidden rounded-xl">
           {linhas.map((r) => (
             <li key={r.id} className="flex flex-col gap-0.5 px-4 py-2.5 text-sm sm:flex-row sm:items-baseline sm:gap-4">
               <span className="w-32 shrink-0 text-xs text-slate-500 tabular-nums">{dataHora(r.criadoEm)}</span>

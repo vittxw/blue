@@ -23,8 +23,15 @@ app.use(csrf({ origin: (origem, c) => origem === new URL(c.req.url).origin }));
 app.use(bodyLimit({ maxSize: 60 * 1024 * 1024, onError: (c) => c.json({ erro: 'Arquivo grande demais (máx. 60 MB por envio).' }, 413) }));
 app.use(async (c, next) => {
   c.set('ip', ipDe(c));
-  c.set('db', abrirBanco(c.env));
-  await next();
+  const db = abrirBanco(c.env);
+  c.set('db', db);
+  try {
+    await next();
+  } finally {
+    // fecha as conexões no fim da requisição (o Hyperdrive guarda o pool de verdade)
+    const fechar = db.$client.end({ timeout: 5 }).catch(() => {});
+    try { c.executionCtx.waitUntil(fechar); } catch { void fechar; }
+  }
 });
 app.use(carregarUsuario);
 app.use(async (c, next) => {
@@ -50,6 +57,14 @@ app.notFound((c) => c.json({ erro: 'Rota não encontrada.' }, 404));
 app.onError((e, c) => {
   if (e instanceof ErroHttp) return c.json({ erro: e.message, ...e.extra }, e.status);
   console.error(e);
+  // erros do banco com uma explicação que dá para agir
+  const codigo = String((e as { code?: unknown }).code ?? (e as { cause?: { code?: unknown } }).cause?.code ?? '');
+  if (['42P01', '3F000'].includes(codigo)) {
+    return c.json({ erro: 'As tabelas do banco ainda não foram criadas. Rode "npm run db:aplicar".' }, 503);
+  }
+  if (/^(08|28|3D|XX)/.test(codigo) || /^E(CONN|NOTFOUND|AI_AGAIN|TIMEDOUT)/.test(codigo) || /connect|tenant or user not found|password authentication/i.test(String(e.message))) {
+    return c.json({ erro: 'Banco de dados não conectado. Confira o endereço do Supabase (Session pooler) no .env / Hyperdrive.' }, 503);
+  }
   return c.json({ erro: 'Erro interno. Tente de novo em instantes; se continuar, avise o administrador.' }, 500);
 });
 

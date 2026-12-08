@@ -1,54 +1,112 @@
 @import "tailwindcss";
 
-/* Cores do sistema: azul da Romeiro, azul-claro e amarelo da Congelart. */
+/* Preto e branco; o azul da Romeiro só nos detalhes e o amarelo (sol) só marca pendência. */
 @theme {
   --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --color-marca-50: #eef3fb;
-  --color-marca-100: #dde7f7;
-  --color-marca-200: #bccff0;
-  --color-marca-400: #5b84d6;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --color-marca-500: #2f5fc4;
   --color-marca-600: #234fa8;
-  --color-marca-700: #1d4189;
-  --color-marca-900: #12284f;
-  --color-gelo: #8fcbea;
-  --color-sol: #f2b632;
-  --color-tinta: #0f1b2d;
+  --color-gelo: #8eabf0; /* azul dos detalhes: links, foco, item ativo */
+  --color-sol: #e5b13a;
+  --color-tinta: #ededed;
+  --ease-padrao: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Variáveis dos designs (onda, páginas de erro) com as cores do sistema */
+/* Papéis de texto e linhas. As telas usam slate-*, então eles apontam para a escala de cinza. */
 :root {
-  --dh-accent: #234fa8;
-  --dh-on-accent: #ffffff;
-  --dh-fg: #0f1b2d;
-  --dh-bg: #eef3fa;
-  --dh-muted: #5b6b80;
-  --dh-faint: #8a97a8;
-  --dh-well: #e3eaf5;
-  --dh-raised: #ffffff;
-  --dh-edge: rgb(15 27 45 / 0.08);
-  color-scheme: light;
+  color-scheme: dark;
+  --fundo: #050505;
+  --lateral: rgb(10 10 10 / 0.82);
+  --cartao: rgb(14 14 14 / 0.82);
+  --elevado: #171717;
+  --linha: rgb(255 255 255 / 0.08);
+  --color-slate-100: rgb(237 237 237 / 0.06);
+  --color-slate-200: rgb(237 237 237 / 0.1);
+  --color-slate-300: rgb(237 237 237 / 0.16);
+  --color-slate-400: #808080;
+  --color-slate-500: #8a8a8a;
+  --color-slate-600: #a3a3a3;
+  --color-slate-700: #cfcfcf;
+  --color-emerald-700: #4cc38a;
+  --color-red-700: #f07a7e;
+  /* usadas pela ilha e pelas páginas de erro */
+  --dh-accent: var(--color-marca-600);
+  --dh-fg: #ededed;
+  --dh-muted: #a3a3a3;
+  --dh-faint: #8eabf0;
 }
 
 html, body, #root { min-height: 100%; }
 body {
   margin: 0;
-  background: var(--dh-bg);
+  background: var(--fundo);
   color: var(--dh-fg);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+/* Fundo animado do sistema inteiro: a aurora (src/designs/aurora.tsx) em cinza. */
+.fundo-onda { position: fixed; inset: 0; z-index: 0; pointer-events: none; --dh-accent: #8c8c8c; }
+.fundo-onda .dh-aurora { height: 100%; min-height: 100%; }
+input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
 
-/* Onda como fundo fixo do sistema inteiro */
-.fundo-onda { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
-.fundo-onda .dh-wave { height: 100%; min-height: 100%; }
-
-/* cartões de vidro sobre o fundo */
-@utility vidro {
-  background: rgb(255 255 255 / 0.82);
-  backdrop-filter: blur(14px) saturate(1.2);
-  border: 1px solid rgb(255 255 255 / 0.7);
-  box-shadow: 0 1px 2px rgb(15 27 45 / 0.06), 0 8px 24px -12px rgb(15 27 45 / 0.18);
+@utility superficie {
+  background: var(--cartao);
+  border: 1px solid var(--linha);
 }
 
-input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
+@layer components {
+  .botao {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 36px; padding: 0 14px;
+    border: 1px solid var(--linha); border-radius: 8px;
+    background: var(--elevado); color: var(--dh-fg);
+    font-weight: 500; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+    transition: background-color 150ms var(--ease-padrao), transform 150ms var(--ease-padrao);
+  }
+  .botao:hover { background: #222; }
+  .botao:active { transform: scale(0.98); }
+  .botao:focus-visible { outline: 2px solid var(--color-gelo); outline-offset: 2px; }
+  .botao-primario { background: var(--color-marca-600); border-color: transparent; color: #fff; }
+  .botao-primario:hover { background: var(--color-marca-500); }
+  .botao-perigo { background: #b4383c; border-color: transparent; color: #fff; }
+  .botao-perigo:hover { background: #c74448; }
+}
+
+/* Ilha de status: cor do ícone por tom, e a central de avisos que abre embaixo dela. */
+.dh-island[data-tone="erro"] i { background: #c74448; }
+.dh-island[data-tone="info"] i { background: var(--color-marca-600); }
+.dh-island > span > .size-2 { flex: none; }
+.ilha-painel {
+  margin-top: 8px;
+  width: min(92vw, 380px);
+  overflow: hidden;
+  border: 1px solid var(--linha);
+  border-radius: 14px;
+  background: var(--elevado);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  color: var(--dh-fg);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: opacity 180ms var(--ease-padrao), transform 180ms var(--ease-padrao), visibility 0s 180ms;
+}
+.ilha-painel[data-aberta] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 180ms var(--ease-padrao), transform 180ms var(--ease-padrao), visibility 0s;
+}
+@layer components {
+  .ilha-numero {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 8px 4px; border-radius: 8px; background: rgb(255 255 255 / 0.04);
+    font-size: 12px; color: var(--color-slate-500);
+    transition: background-color 150ms var(--ease-padrao);
+  }
+  .ilha-numero:hover { background: rgb(255 255 255 / 0.08); }
+  .ilha-numero b { font-size: 15px; font-weight: 500; color: var(--dh-fg); font-variant-numeric: tabular-nums; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ilha-painel, .ilha-painel[data-aberta] { transform: none; }
+}

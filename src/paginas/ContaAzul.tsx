@@ -81,7 +81,7 @@ export function ContaAzul() {
               <b className="text-tinta">Conectar ao Conta Azul</b>
               <ol className="mt-1 list-decimal pl-5">
                 <li>Clique em <b>Abrir login do Conta Azul</b>, entre com sua conta e autorize.</li>
-                <li>No fim, o navegador vai abrir o site do Conta Azul com um endereço que tem <code className="rounded bg-slate-100 px-1">?code=…</code>.</li>
+                <li>No fim, o navegador vai abrir o site do Conta Azul com um endereço que tem <code className="rounded bg-white/15 px-1">?code=…</code>.</li>
                 <li>Copie o <b>endereço inteiro</b> da barra do navegador e cole abaixo, logo em seguida (o código vale poucos minutos).</li>
               </ol>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">

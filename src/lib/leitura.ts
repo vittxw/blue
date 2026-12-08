@@ -5,13 +5,13 @@
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import type { LeituraArquivo } from '../../shared/tipos';
+import { FIM_PAGINA, linhasDaPagina, temTexto, type ItemTexto } from './linhasPdf';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
 const LIMITE_IMAGEM = 170_000; // caracteres do data URL
 const MAX_PAGINAS_IMAGEM = 10;
 
-type ItemTexto = { str: string; transform: number[]; width: number };
 
 export async function lerPdf(arquivo: File): Promise<LeituraArquivo> {
   const tarefa = getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()), verbosity: 0 });
@@ -20,31 +20,13 @@ export async function lerPdf(arquivo: File): Promise<LeituraArquivo> {
   for (let p = 1; p <= doc.numPages; p++) {
     const page = await doc.getPage(p);
     const { items } = await page.getTextContent();
-    const porY: { y: number; partes: { x: number; s: string; w: number }[] }[] = [];
-    for (const it of items as ItemTexto[]) {
-      if (!it.str || !it.str.trim()) continue;
-      const y = it.transform[5], x = it.transform[4];
-      let l = porY.find((g) => Math.abs(g.y - y) < 3);
-      if (!l) porY.push((l = { y, partes: [] }));
-      l.partes.push({ x, s: it.str, w: it.width || 0 });
-    }
-    porY.sort((a, b) => b.y - a.y);
-    for (const l of porY) {
-      l.partes.sort((a, b) => a.x - b.x);
-      let txt = '', fim: number | null = null;
-      for (const pt of l.partes) {
-        if (fim !== null) txt += pt.x - fim > 12 ? '   ' : (pt.x - fim > 1.5 ? ' ' : '');
-        txt += pt.s; fim = pt.x + pt.w;
-      }
-      linhas.push(txt.replace(/\s+$/, '').slice(0, 2000));
-    }
-    linhas.push('<<fim-da-pagina>>');
+    linhas.push(...linhasDaPagina(items as ItemTexto[]), FIM_PAGINA);
   }
 
   // PDF sem texto (escaneado): manda as páginas como imagem
-  const temTexto = linhas.filter((l) => l !== '<<fim-da-pagina>>' && l.trim()).length >= 3;
+  const comTexto = temTexto(linhas);
   const imagens: string[] = [];
-  if (!temTexto) {
+  if (!comTexto) {
     for (let p = 1; p <= Math.min(doc.numPages, MAX_PAGINAS_IMAGEM); p++) {
       const page = await doc.getPage(p);
       const viewport = page.getViewport({ scale: 2 });
@@ -55,7 +37,7 @@ export async function lerPdf(arquivo: File): Promise<LeituraArquivo> {
     }
   }
   await tarefa.destroy();
-  return { nome: arquivo.name.slice(0, 300), linhas: temTexto ? linhas.slice(0, 20000) : [], imagens };
+  return { nome: arquivo.name.slice(0, 300), linhas: comTexto ? linhas.slice(0, 20000) : [], imagens };
 }
 
 export async function lerImagem(arquivo: File): Promise<LeituraArquivo> {

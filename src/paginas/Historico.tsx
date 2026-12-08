@@ -30,7 +30,7 @@ export function Historico() {
 
   const t = q.trim().toLowerCase();
   const linhas = (h.data || []).filter((x) => !t || [x.pedido, x.cliente, x.numeroVenda, x.usuario, ...x.itens].join(' ').toLowerCase().includes(t));
-  const botao = 'inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-slate-300/80 bg-white/90 px-3.5 text-sm font-medium text-tinta hover:border-slate-400 hover:bg-white';
+  const botao = 'botao text-sm';
 
   return (
     <div>
@@ -46,7 +46,7 @@ export function Historico() {
       {h.error && <Aviso tipo="erro" className="mt-4">{mensagem(h.error)}</Aviso>}
 
       {h.data && (
-        <div className="vidro mt-4 overflow-hidden rounded-2xl">
+        <div className="superficie mt-4 overflow-hidden rounded-xl">
           {/* tabela em telas largas, cartões no celular */}
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">
@@ -58,7 +58,7 @@ export function Historico() {
                 {linhas.map((x, k) => (
                   <tr key={k} className="border-b border-slate-100 align-top last:border-0">
                     <td className="px-4 py-2.5 whitespace-nowrap text-slate-600">{dataHora(x.em)}</td>
-                    <td className="px-4 py-2.5 font-semibold text-tinta">{x.pedido}</td>
+                    <td className="px-4 py-2.5 font-mono font-medium text-tinta">{x.pedido}</td>
                     <td className="px-4 py-2.5">{x.cliente}</td>
                     <td className="px-4 py-2.5 whitespace-nowrap">nº {x.numeroVenda}</td>
                     <td className="px-4 py-2.5 text-xs leading-5 text-slate-600">{x.itens.map((i, j) => <div key={j}>{i}</div>)}</td>
