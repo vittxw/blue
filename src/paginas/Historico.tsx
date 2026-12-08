@@ -2,7 +2,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Upload } from 'lucide-react';
 import { useState } from 'react';
-import { Aviso, Entrada, EsqueletoTabela, Titulo } from '../components/ui';
+import { confirmar } from '../components/confirmar';
+import { Aviso, Entrada, EsqueletoTabela, Giro, Titulo, cx } from '../components/ui';
 import { api, mensagem } from '../lib/api';
 import { useEu } from '../lib/consultas';
 import { brl, dataHora } from '../lib/formato';
@@ -15,17 +16,21 @@ export function Historico() {
   const h = useQuery({ queryKey: ['historico'], queryFn: () => api<Linha[]>('/api/historico') });
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState<{ tipo: 'erro' | 'sucesso'; texto: string } | null>(null);
+  const [restaurando, setRestaurando] = useState(false);
   const admin = eu.papel === 'admin';
 
   const restaurar = async (f?: File) => {
     if (!f) return;
+    if (!(await confirmar({ titulo: `Restaurar o backup "${f.name}"?`, texto: 'Os orçamentos e a memória de produtos do arquivo são adicionados ao sistema. Nada que já está aqui é apagado.', ok: 'Sim, restaurar', cancelar: 'Não' }))) return;
     const fd = new FormData(); fd.append('arquivo', f);
+    setRestaurando(true); setMsg(null);
     try {
       const r = await api<{ orcamentos: number; produtos: number; lista: number }>('/api/backup', { form: fd });
       setMsg({ tipo: 'sucesso', texto: `Backup restaurado: ${r.orcamentos} orçamento(s) e a memória de ${r.produtos} produto(s) foram adicionados${r.lista ? `, e ${r.lista} pedido(s) voltaram para a lista` : ''}. Nada que já estava aqui foi apagado.` });
       qc.invalidateQueries({ queryKey: ['historico'] });
       qc.invalidateQueries({ queryKey: ['pedidos'] });
     } catch (e) { setMsg({ tipo: 'erro', texto: mensagem(e) }); }
+    setRestaurando(false);
   };
 
   const t = q.trim().toLowerCase();
@@ -37,8 +42,8 @@ export function Historico() {
       <Titulo titulo="Histórico de orçamentos" descricao="Todos os orçamentos criados no Conta Azul por este sistema."
         acoes={admin && <>
           <a className={botao} href="/api/backup"><Download className="size-4" /> Baixar backup</a>
-          <label className={botao}><Upload className="size-4" /> Restaurar backup
-            <input type="file" hidden accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void restaurar(f); }} /></label>
+          <label className={cx(botao, restaurando && 'pointer-events-none opacity-60')} aria-disabled={restaurando}>{restaurando ? <><Giro /> Restaurando…</> : <><Upload className="size-4" /> Restaurar backup</>}
+            <input type="file" hidden disabled={restaurando} accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void restaurar(f); }} /></label>
         </>} />
       <Entrada type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nº do pedido, cliente, orçamento, produto ou pessoa…" className="h-10 max-w-xl" />
       {msg && <Aviso tipo={msg.tipo} className="mt-4">{msg.texto}</Aviso>}

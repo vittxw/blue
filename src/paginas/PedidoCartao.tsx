@@ -11,6 +11,7 @@ type Props = {
   escolherProduto: (itemId: string, produto: ProdutoCA) => void;
   rebuscar: () => void; rebuscando: boolean;
   enviar: () => void; enviando: boolean;
+  descartar: () => void; descartando: boolean;
 };
 
 const novoItem = (): ItemPedido => ({
@@ -21,7 +22,7 @@ const novoItem = (): ItemPedido => ({
 // colunas da tabela de itens (em telas pequenas cada item vira um cartão)
 const GRADE = 'md:grid md:grid-cols-[32px_92px_minmax(0,1.2fr)_minmax(0,1.5fr)_84px_100px_104px] md:items-start md:gap-3';
 
-export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolherProduto, rebuscar, rebuscando, enviar, enviando }: Props) {
+export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolherProduto, rebuscar, rebuscando, enviar, enviando, descartar, descartando }: Props) {
   const p = reg.dados;
   const feito = completo(p);
   const pend = pendencias(p);
@@ -30,7 +31,7 @@ export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolh
   const nMarc = marcados(p).length, nTodos = p.itens.filter((i) => !i.removido).length;
   const inteiro = nMarc === nTodos;
   const dif = p.totalPdf != null && inteiro ? r2(tot - p.totalPdf) : 0;
-  const bloqueado = feito || enviando;
+  const bloqueado = feito || enviando || descartando;
 
   const estado = feito ? <Selo tipo="ok">Enviado por completo</Selo>
     : pend.length ? <Selo tipo="atencao">{pend.length} pendência(s)</Selo>
@@ -146,6 +147,7 @@ export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolh
           </>}
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
+          {!feito && <Botao variante="link" className="text-sm text-red-700 dark:text-red-400" onClick={descartar} disabled={bloqueado}>{descartando ? <><Giro /> Descartando…</> : 'Descartar rascunho'}</Botao>}
           <Botao onClick={rebuscar} disabled={rebuscando || bloqueado}>{rebuscando ? <><Giro /> Buscando…</> : 'Buscar produtos de novo'}</Botao>
           <Botao variante="primario" onClick={enviar} disabled={!!pend.length || bloqueado}>
             {enviando ? <><Giro /> Enviando…</> : inteiro ? 'Criar orçamento' : `Criar orçamento com ${nMarc} item(ns)`}

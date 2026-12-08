@@ -17,6 +17,8 @@ export function ContaAzul() {
   const [msg, setMsg] = useState<{ tipo: 'erro' | 'sucesso'; texto: string } | null>(null);
   const [texto, setTexto] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [abrindo, setAbrindo] = useState(false);
+  const [desconectando, setDesconectando] = useState(false);
 
   // volta do login do Conta Azul (quando o retorno é o próprio site)
   useEffect(() => {
@@ -29,10 +31,12 @@ export function ContaAzul() {
     setMsg(null);
     // a aba é aberta já no clique (senão o navegador bloqueia) e recebe o endereço depois
     const aba = novaAba ? window.open('about:blank', '_blank') : null;
+    setAbrindo(true);
     try {
       const { url } = await api<{ url: string }>('/api/conta-azul/entrar', { method: 'POST' });
       if (aba) { aba.opener = null; aba.location.href = url; } else location.assign(url);
     } catch (e) { aba?.close(); setMsg({ tipo: 'erro', texto: mensagem(e) }); }
+    setAbrindo(false);
   };
 
   const conectar = async () => {
@@ -48,8 +52,10 @@ export function ContaAzul() {
 
   const desconectar = async () => {
     if (!(await confirmar({ titulo: 'Desconectar o Conta Azul?', texto: 'Ninguém da equipe vai conseguir buscar produtos e clientes nem criar orçamentos até conectar de novo.', ok: 'Desconectar', perigo: true }))) return;
-    try { await api('/api/conta-azul/desconectar', { method: 'POST' }); qc.invalidateQueries({ queryKey: ['conta-azul'] }); }
+    setDesconectando(true);
+    try { await api('/api/conta-azul/desconectar', { method: 'POST' }); await qc.invalidateQueries({ queryKey: ['conta-azul'] }); }
     catch (e) { setMsg({ tipo: 'erro', texto: mensagem(e) }); }
+    setDesconectando(false);
   };
 
   const s = status.data;
@@ -63,7 +69,7 @@ export function ContaAzul() {
           <div className="flex flex-wrap items-center gap-3">
             <Selo tipo={s.conectado ? 'ok' : 'ruim'}>{s.conectado ? 'Conectado' : 'Desconectado'}</Selo>
             {s.conectadoEm && <span className="text-sm text-slate-600">{s.conectado ? 'Conectado' : 'Última conexão'}{s.conectadoPor ? ` por ${s.conectadoPor}` : ''} em {dataHora(s.conectadoEm)}</span>}
-            {s.conectado && admin && <Botao variante="perigo" className="sm:ml-auto" onClick={desconectar}>Desconectar</Botao>}
+            {s.conectado && admin && <Botao variante="perigo" className="sm:ml-auto" onClick={desconectar} disabled={desconectando}>{desconectando ? <><Giro /> Desconectando…</> : 'Desconectar'}</Botao>}
           </div>
           {s.erro && <Aviso tipo="erro" className="mt-4">{s.erro}</Aviso>}
 
@@ -73,7 +79,7 @@ export function ContaAzul() {
           {!s.conectado && s.configurado && !admin && <p className="mt-4 text-sm text-slate-600">Peça a um administrador para conectar o Conta Azul.</p>}
 
           {!s.conectado && s.configurado && admin && !s.colarCodigo && (
-            <div className="mt-4"><Botao variante="primario" onClick={() => abrirLogin(false)}>Conectar ao Conta Azul</Botao></div>
+            <div className="mt-4"><Botao variante="primario" onClick={() => abrirLogin(false)} disabled={abrindo}>{abrindo ? <><Giro /> Abrindo o Conta Azul…</> : 'Conectar ao Conta Azul'}</Botao></div>
           )}
 
           {!s.conectado && s.configurado && admin && s.colarCodigo && (
@@ -85,7 +91,7 @@ export function ContaAzul() {
                 <li>Copie o <b>endereço inteiro</b> da barra do navegador e cole abaixo, logo em seguida (o código vale poucos minutos).</li>
               </ol>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                <Botao onClick={() => abrirLogin(true)}>Abrir login do Conta Azul</Botao>
+                <Botao onClick={() => abrirLogin(true)} disabled={abrindo}>{abrindo ? <><Giro /> Abrindo…</> : 'Abrir login do Conta Azul'}</Botao>
                 <Entrada value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Cole aqui o endereço, ex.: https://www.contaazul.com/?code=..." className="flex-1" />
                 <Botao variante="primario" disabled={!texto.trim() || ocupado} onClick={conectar}>{ocupado ? <><Giro /> Conectando…</> : 'Conectar'}</Botao>
               </div>

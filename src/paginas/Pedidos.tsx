@@ -38,6 +38,8 @@ export function Pedidos() {
   const [avisos, setAvisos] = useState<{ tipo: 'alerta' | 'erro'; texto: string } | null>(null);
   const [enviando, setEnviando] = useState<Set<string>>(new Set());
   const [enviandoTodos, setEnviandoTodos] = useState(false);
+  const [descartando, setDescartando] = useState<Set<string>>(new Set());
+  const [tirando, setTirando] = useState(false);
   const [rebuscando, setRebuscando] = useState<Set<string>>(new Set());
   const [soPendencias, setSoPendencias] = useState(false);
   const [produtoMassa, setProdutoMassa] = useState('');
@@ -351,10 +353,34 @@ export function Pedidos() {
   const tirarEnviados = async () => {
     const ids = lista.filter((p) => completo(p.dados)).map((p) => p.id);
     if (!(await confirmar({ titulo: `Tirar da tela ${ids.length} pedido(s) já enviados por completo?`, texto: 'Eles continuam no Histórico.', ok: 'Tirar da tela' }))) return;
+    setTirando(true);
     try {
       await api('/api/pedidos/arquivar', { corpo: { ids } });
       qc.setQueryData<PedidoRegistro[]>(['pedidos'], (l) => (l || []).filter((p) => !ids.includes(p.id)));
     } catch (e) { setAvisos({ tipo: 'erro', texto: mensagem(e) }); }
+    setTirando(false);
+  };
+
+  // ---------- descartar um rascunho (sai da lista; nada vai ao Conta Azul) ----------
+  const descartar = async (id: string) => {
+    const p = locaisRef.current[id] ?? listaRef.current.find((x) => x.id === id);
+    if (!p) return;
+    const enviados = p.dados.envios.map((e) => e.numeroVenda);
+    if (!(await confirmar({
+      titulo: `Descartar o rascunho do pedido ${p.dados.numero || 'sem número'}?`,
+      texto: `O pedido sai da lista para toda a equipe e nada é enviado ao Conta Azul.${enviados.length ? `
+
+O(s) orçamento(s) nº ${enviados.join(', ')} já criado(s) continua(m) no Conta Azul e no Histórico.` : ''}`,
+      ok: 'Sim, descartar', cancelar: 'Não', perigo: true,
+    }))) return;
+    setDescartando((s) => new Set(s).add(id));
+    try {
+      sujos.current.delete(id); clearTimeout(timers.current.get(id));
+      await api('/api/pedidos/arquivar', { corpo: { ids: [id] } });
+      const novo = { ...locaisRef.current }; delete novo[id]; gravarLocais(novo);
+      qc.setQueryData<PedidoRegistro[]>(['pedidos'], (l) => (l || []).filter((x) => x.id !== id));
+    } catch (e) { setAvisos({ tipo: 'erro', texto: mensagem(e) }); }
+    setDescartando((s) => { const n = new Set(s); n.delete(id); return n; });
   };
 
   // ---------- ir até o pedido escolhido na busca rápida ----------
@@ -422,13 +448,14 @@ export function Pedidos() {
             alterar={(fn, ms) => alterar(p.id, fn, ms)}
             escolherProduto={(itemId, produto) => escolherProduto(p.id, itemId, produto)}
             rebuscar={() => rebuscar(p.id)} rebuscando={rebuscando.has(p.id)}
-            enviar={() => enviar(p.id)} enviando={enviando.has(p.id)} />
+            enviar={() => enviar(p.id)} enviando={enviando.has(p.id)}
+            descartar={() => descartar(p.id)} descartando={descartando.has(p.id)} />
         ))}
       </div>
 
       {enviadosTodos.length > 0 && (
         <div className="mt-4 flex items-center gap-3">
-          <Botao onClick={tirarEnviados}>Tirar da tela os pedidos já enviados por completo</Botao>
+          <Botao onClick={tirarEnviados} disabled={tirando}>{tirando ? <><Giro /> Tirando da tela…</> : 'Tirar da tela os pedidos já enviados por completo'}</Botao>
           <small className="text-slate-600">Eles continuam no Histórico.</small>
         </div>
       )}
