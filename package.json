@@ -1,0 +1,51 @@
+{
+  "name": "pedidos-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "deploy": "npm run build && wrangler deploy",
+    "typecheck": "tsc -b",
+    "test": "vitest run",
+    "db:gerar": "drizzle-kit generate",
+    "cf-typegen": "wrangler types worker/env.d.ts",
+    "db:aplicar": "drizzle-kit migrate",
+    "criar-admin": "node scripts/criar-admin.mjs"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.108.6",
+    "drizzle-orm": "^0.45.4",
+    "exceljs": "^4.4.0",
+    "hono": "^4.13.24",
+    "lucide-react": "^1.88.0",
+    "pdfjs-dist": "^6.5.438",
+    "postgres": "^4.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "drizzle-kit": "^0.31.11",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.171.1"
+  },
+  "allowScripts": {
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true,
+    "workerd@1.20261201.1": true,
+    "workerd@1.20261203.1": true
+  }
+}

@@ -1,0 +1,259 @@
+.dh-signin {
+  --side: min(118px, 8.2cqw);
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  background: #0a0c13;
+  color: #fff;
+  font-family: "Inter Variable", Inter, system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 18px;
+}
+.dh-signin::before {
+  content: "";
+  position: absolute;
+  inset: 330px 0 0;
+  background: url("/blocks/sign-in-glow.jpg") center top / cover no-repeat;
+  -webkit-mask-image: linear-gradient(transparent, #000 38%);
+  mask-image: linear-gradient(transparent, #000 38%);
+}
+.dh-signin::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    rgb(21 23 32 / 0.86),
+    rgb(17 19 28 / 0.9) 10.8%,
+    rgb(21 23 32 / 0.88) 10.8%,
+    rgb(16 18 27 / 0.8) 46%,
+    rgb(13 15 23 / 0.5) 89.3%,
+    rgb(13 15 23 / 0.4)
+  );
+}
+.dh-signin p,
+.dh-signin h1 {
+  margin: 0;
+}
+.dh-signin a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.dh-signin-frame {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 900px;
+  margin: 0 var(--side);
+  border: solid rgb(255 255 255 / 0.1);
+  border-width: 0 1px;
+}
+.dh-signin-frame::before,
+.dh-signin-frame::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: var(--side);
+  background: repeating-linear-gradient(-45deg, rgb(255 255 255 / 0.085) 0 1px, transparent 1px 7.8px);
+}
+.dh-signin-frame::before {
+  right: 100%;
+}
+.dh-signin-frame::after {
+  left: 100%;
+}
+
+.dh-signin header,
+.dh-signin footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  height: 96px;
+  padding: 0 40px;
+}
+.dh-signin header {
+  border-bottom: 1px solid rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255 / 0.56);
+}
+.dh-signin header img {
+  display: block;
+}
+.dh-signin header p {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.dh-signin footer {
+  border-top: 1px solid rgb(255 255 255 / 0.08);
+  color: rgb(255 255 255 / 0.4);
+  font-size: 12.5px;
+}
+.dh-signin footer p:first-child {
+  font: 11px/14px "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.dh-signin footer a {
+  text-decoration: underline;
+  text-decoration-color: rgb(255 255 255 / 0.25);
+  text-underline-offset: 3px;
+}
+
+.dh-signin main {
+  display: flex;
+  flex: 1;
+  justify-content: center;
+}
+.dh-signin form {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  max-width: 400px;
+  box-sizing: border-box;
+  padding: 48px 36px;
+  border: solid;
+  border-width: 0 1px;
+  border-image: linear-gradient(rgb(255 255 255 / 0.08), rgb(255 255 255 / 0.03)) 1;
+}
+.dh-signin-label {
+  color: #95bbf7;
+  font: 500 12px/16px "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.dh-signin h1 {
+  margin: 10px 0;
+  font: 500 38px/42px "Geist Variable", Geist, system-ui, sans-serif;
+  letter-spacing: -0.045em;
+}
+.dh-signin h1 + p {
+  margin-bottom: 28px;
+  color: rgb(255 255 255 / 0.6);
+  font-size: 14.5px;
+  line-height: 22px;
+}
+.dh-signin label {
+  display: block;
+  margin-bottom: 14px;
+}
+.dh-signin label span {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 7px;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.dh-signin label a {
+  color: rgb(255 255 255 / 0.5);
+  font-weight: 400;
+}
+.dh-signin input {
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  border-top-color: rgb(255 255 255 / 0.14);
+  border-radius: 10px;
+  background: #10121a;
+  color: #fff;
+  font: inherit;
+  font-size: 14.5px;
+  outline: none;
+  transition: border-color 150ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.dh-signin input::placeholder {
+  color: rgb(255 255 255 / 0.36);
+}
+.dh-signin input:focus-visible {
+  border-color: #6f94f0;
+  box-shadow: 0 0 0 3px rgb(92 137 237 / 0.25);
+}
+
+.dh-signin button,
+.dh-signin-ghost {
+  font: 500 14px/18px "Inter Variable", Inter, system-ui, sans-serif;
+  cursor: pointer;
+  transition: filter 150ms cubic-bezier(0.23, 1, 0.32, 1), background-color 150ms cubic-bezier(0.23, 1, 0.32, 1), scale 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.dh-signin button:active,
+.dh-signin-ghost:active {
+  scale: 0.98;
+}
+.dh-signin :is(button, a):focus-visible {
+  outline: 2px solid #95bbf7;
+  outline-offset: 2px;
+}
+.dh-signin-primary {
+  height: 44px;
+  margin-top: 14px;
+  border: 1px solid rgb(190 215 255 / 0.5);
+  border-radius: 10px;
+  background: linear-gradient(#5c89ed, #3a5cdd 55%, #4e73eb) border-box;
+  color: #fff;
+  font-size: 14.5px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.28), 0 8px 20px -8px rgb(58 92 221 / 0.7);
+}
+.dh-signin .dh-signin-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: 9px;
+  background: rgb(255 255 255 / 0.04);
+  color: rgb(255 255 255 / 0.9);
+  white-space: nowrap;
+}
+.dh-signin-others {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 10px;
+}
+.dh-signin-others .dh-signin-ghost {
+  height: 44px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 0.03);
+}
+.dh-signin-others svg {
+  width: 15px;
+  height: 15px;
+}
+.dh-signin a.dh-signin-more {
+  margin-top: 28px;
+  color: rgb(255 255 255 / 0.5);
+  font-size: 13px;
+  line-height: 16px;
+  text-align: center;
+}
+@media (hover: hover) {
+  .dh-signin-primary:hover {
+    filter: brightness(1.08);
+  }
+  .dh-signin .dh-signin-ghost:hover {
+    background: rgb(255 255 255 / 0.08);
+  }
+  .dh-signin :is(label a, a.dh-signin-more, footer a):hover {
+    color: #fff;
+  }
+}
+
+@container (max-width: 720px) {
+  .dh-signin-frame { min-height: 720px; margin: 0; border: 0; }
+  .dh-signin-frame::before,
+  .dh-signin-frame::after { display: none; }
+  .dh-signin header { height: 72px; padding: 0 20px; }
+  .dh-signin header p { font-size: 0; gap: 0; }
+  .dh-signin form { max-width: 440px; padding: 40px 20px; border: 0; }
+  .dh-signin footer { flex-direction: column; justify-content: center; gap: 8px; height: auto; padding: 20px; text-align: center; }
+}

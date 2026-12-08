@@ -1,0 +1,39 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "blue",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+
+  // Front (React) servido pelo próprio Worker. /api/* passa sempre pelo Worker.
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Banco de dados: Postgres do Supabase, ligado pelo Hyperdrive da Cloudflare.
+  // Crie com: npx wrangler hyperdrive create pedidos-web --connection-string="postgresql://..."  e cole o id abaixo.
+  // Para rodar no computador, a conexão vai no arquivo .env (veja .env.example).
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "COLE-AQUI-O-ID-DO-HYPERDRIVE" }],
+
+  // PDFs e fotos enviados. Crie com: npx wrangler r2 bucket create pedidos-web-arquivos
+  "r2_buckets": [{ "binding": "ARQUIVOS", "bucket_name": "pedidos-web-arquivos" }],
+
+  // Limites por usuário (por minuto).
+  "ratelimits": [
+    { "name": "LIMITE_GERAL", "namespace_id": "1001", "simple": { "limit": 300, "period": 60 } },
+    { "name": "LIMITE_IA", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
+  ],
+
+  // Valores que não são segredo. Os segredos vão com: npx wrangler secret put NOME
+  //   CA_CLIENT_ID, CA_CLIENT_SECRET, NVIDIA_API_KEY, CHAVE_CRIPTOGRAFIA  (no computador: arquivo .env)
+  "vars": {
+    // Precisa ser IGUAL à URL de redirecionamento cadastrada no aplicativo do Conta Azul.
+    // Com domínio próprio, use https://SEU-DOMINIO/api/conta-azul/retorno (a conexão fica automática).
+    "CA_REDIRECT_URI": "https://www.contaazul.com",
+    // TEMPORÁRIO: "nao" deixa entrar sem login (todos entram como "Equipe", com acesso de administrador).
+    // Troque para "sim" assim que as contas da equipe forem criadas.
+    "EXIGIR_LOGIN": "nao"
+  }
+}

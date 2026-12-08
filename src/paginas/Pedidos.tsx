@@ -1,0 +1,366 @@
+// Pedidos: mesmas funções do site antigo, com a lista guardada no servidor e compartilhada pela equipe.
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router';
+import { aEnviar, chaveItem, completo, itemOk, marcados, pendencias, pronto } from '../../shared/regras';
+import type { DadosPedido, PedidoRegistro, ProdutoCA } from '../../shared/tipos';
+import { confirmar } from '../components/confirmar';
+import { Aviso, Botao, Caixinha, Carregando, Giro, Selecao, Titulo, ZonaArquivo } from '../components/ui';
+import { api, ErroApi, mensagem } from '../lib/api';
+import { usePedidos, useStatusCA } from '../lib/consultas';
+import { PedidoCartao } from './PedidoCartao';
+
+type Casamento = { status: DadosPedido['statusCliente']; produto: ProdutoCA | null; candidatos: ProdutoCA[] };
+type RespostaEnvio = { ok: true; repetido: boolean; numeroVenda: string; total: number; pedido: PedidoRegistro };
+
+const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+// Outra pessoa salvou o mesmo pedido antes: vale o que foi mexido aqui, mas os envios feitos lá não se perdem.
+function juntar(meu: DadosPedido, servidor: DadosPedido): DadosPedido {
+  const d = structuredClone(meu);
+  const doServidor = new Map(servidor.itens.map((i) => [i.id, i]));
+  for (const i of d.itens) {
+    const s = doServidor.get(i.id);
+    if (s?.enviadoNo && !i.enviadoNo) { i.enviadoNo = s.enviadoNo; i.selecionado = false; }
+  }
+  if (servidor.envios.length > d.envios.length) d.envios = servidor.envios;
+  return d;
+}
+
+export function Pedidos() {
+  const qc = useQueryClient();
+  const consulta = usePedidos();
+  const status = useStatusCA();
+
+  // pedidos alterados nesta tela que ainda não voltaram do servidor
+  const [locais, setLocais] = useState<Record<string, PedidoRegistro>>({});
+  const locaisRef = useRef(locais);
+  const sujos = useRef(new Set<string>());
+  const salvando = useRef(new Map<string, Promise<void>>());
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const chaves = useRef(new Map<string, string>()); // chave de idempotência de cada envio
+  const [salvo, setSalvo] = useState('');
+  const [importando, setImportando] = useState(false);
+  const [avisos, setAvisos] = useState<{ tipo: 'alerta' | 'erro'; texto: string } | null>(null);
+  const [enviando, setEnviando] = useState<Set<string>>(new Set());
+  const [enviandoTodos, setEnviandoTodos] = useState(false);
+  const [rebuscando, setRebuscando] = useState<Set<string>>(new Set());
+  const [soPendencias, setSoPendencias] = useState(false);
+  const [produtoMassa, setProdutoMassa] = useState('');
+
+  const servidor = consulta.data;
+  const lista = useMemo(() => (servidor || []).map((p) => locais[p.id] ?? p), [servidor, locais]);
+  const listaRef = useRef(lista);
+  useLayoutEffect(() => { listaRef.current = lista; });
+
+  const gravarLocais = (novo: Record<string, PedidoRegistro>) => { locaisRef.current = novo; setLocais(novo); };
+  const atualizarCache = (r: PedidoRegistro) => qc.setQueryData<PedidoRegistro[]>(['pedidos'], (l) => {
+    const atual = l || [];
+    return atual.some((p) => p.id === r.id) ? atual.map((p) => (p.id === r.id ? r : p)) : [...atual, r];
+  });
+
+  // quando o servidor já tem a versão desta tela, a cópia local não é mais necessária
+  useEffect(() => {
+    if (!servidor) return;
+    const porId = new Map(servidor.map((p) => [p.id, p]));
+    let mudou = false;
+    const novo = { ...locaisRef.current };
+    for (const [id, l] of Object.entries(novo)) {
+      if (sujos.current.has(id) || salvando.current.has(id)) continue;
+      const s = porId.get(id);
+      if (!s || s.versao >= l.versao) { delete novo[id]; mudou = true; }
+    }
+    if (mudou) gravarLocais(novo);
+  }, [servidor]);
+
+  // ---------- salvar ----------
+  const salvar = useCallback(async (id: string): Promise<void> => {
+    clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    const emAndamento = salvando.current.get(id);
+    if (emAndamento) { await emAndamento; if (sujos.current.has(id)) return salvar(id); return; }
+    const rec = locaisRef.current[id];
+    if (!rec || !sujos.current.has(id)) return;
+    sujos.current.delete(id);
+    setSalvo('salvando…');
+    const tarefa = (async () => {
+      try {
+        const r = await api<PedidoRegistro>(`/api/pedidos/${id}`, { method: 'PUT', corpo: { versao: rec.versao, dados: rec.dados } });
+        const l = locaisRef.current[id];
+        gravarLocais({ ...locaisRef.current, [id]: { ...r, dados: sujos.current.has(id) && l ? l.dados : r.dados } });
+        atualizarCache(r);
+        setSalvo(`salvo às ${hora()}`);
+      } catch (e) {
+        if (e instanceof ErroApi && e.status === 409 && e.dados.atual) {
+          const atual = e.dados.atual as PedidoRegistro;
+          const l = locaisRef.current[id] ?? rec;
+          gravarLocais({ ...locaisRef.current, [id]: { ...atual, dados: juntar(l.dados, atual.dados) } });
+          sujos.current.add(id);
+          setSalvo(`juntei com as mudanças de ${atual.atualizadoPor || 'outra pessoa'}`);
+          timers.current.set(id, setTimeout(() => void salvar(id), 0));
+        } else if (e instanceof ErroApi && e.status === 404) {
+          const novo = { ...locaisRef.current }; delete novo[id]; gravarLocais(novo);
+          qc.invalidateQueries({ queryKey: ['pedidos'] });
+          setSalvo(e.message);
+        } else {
+          sujos.current.add(id);
+          setSalvo(`não salvou: ${mensagem(e)}`);
+          timers.current.set(id, setTimeout(() => void salvar(id), 10_000)); // tenta de novo
+        }
+      } finally { salvando.current.delete(id); }
+    })();
+    salvando.current.set(id, tarefa);
+    await tarefa;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const salvarDepois = (id: string, ms = 1200) => {
+    sujos.current.add(id);
+    setSalvo('salvando…');
+    clearTimeout(timers.current.get(id));
+    timers.current.set(id, setTimeout(() => void salvar(id), ms));
+  };
+
+  // espera tudo deste pedido estar gravado (antes de enviar)
+  const descarregar = async (id: string) => {
+    for (let n = 0; n < 10 && (sujos.current.has(id) || salvando.current.has(id)); n++) await salvar(id);
+  };
+
+  useEffect(() => {
+    const sair = (e: BeforeUnloadEvent) => {
+      if (!sujos.current.size && !salvando.current.size) return;
+      for (const id of sujos.current) void salvar(id);
+      e.preventDefault();
+    };
+    window.addEventListener('beforeunload', sair);
+    return () => window.removeEventListener('beforeunload', sair);
+  }, [salvar]);
+  useEffect(() => () => { for (const id of [...sujos.current]) void salvar(id); }, [salvar]); // saiu da tela: grava o que faltou
+
+  // altera um pedido na tela e agenda o salvamento
+  const alterar = useCallback((id: string, fn: (d: DadosPedido) => void, ms?: number) => {
+    const base = locaisRef.current[id] ?? listaRef.current.find((p) => p.id === id);
+    if (!base) return;
+    const dados = structuredClone(base.dados);
+    fn(dados);
+    gravarLocais({ ...locaisRef.current, [id]: { ...base, dados } });
+    salvarDepois(id, ms);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ---------- escolher um produto vale para o mesmo item em todos os pedidos da tela ----------
+  const escolherProduto = useCallback((pedidoId: string, itemId: string, produto: ProdutoCA) => {
+    const dono = listaRef.current.find((p) => p.id === pedidoId);
+    const item = dono?.dados.itens.find((i) => i.id === itemId);
+    if (!item) return;
+    const k = chaveItem(item);
+    for (const p of listaRef.current) {
+      const afeta = p.dados.itens.some((i) => !i.enviadoNo && (i.id === itemId || (chaveItem(i) === k && (!itemOk(i) || i.status === 'manual'))));
+      if (!afeta) continue;
+      alterar(p.id, (d) => {
+        for (const i of d.itens) {
+          if (i.enviadoNo) continue;
+          if (i.id === itemId || (chaveItem(i) === k && !itemOk(i)) || (chaveItem(i) === k && i.status === 'manual')) { i.produto = produto; i.status = 'manual'; }
+        }
+      });
+    }
+  }, [alterar]);
+
+  // ---------- importar ----------
+  const importar = async (files: File[]) => {
+    const pdfs = files.filter((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
+    if (!pdfs.length) return;
+    setImportando(true); setAvisos(null);
+    try {
+      const leituras = [];
+      const { lerPdf } = await import('../lib/leitura');
+      for (const f of pdfs) leituras.push(await lerPdf(f));
+      const fd = new FormData();
+      pdfs.forEach((f) => fd.append('arquivos', f));
+      fd.append('leituras', JSON.stringify(leituras));
+      const r = await api<{ metodo: string; avisos: string[]; pedidos: PedidoRegistro[] }>('/api/pedidos/importar', { form: fd });
+      for (const p of r.pedidos) {
+        atualizarCache(p);
+        // o pedido foi substituído pelo novo PDF: descarta a cópia local antiga
+        if (locaisRef.current[p.id]) { sujos.current.delete(p.id); const novo = { ...locaisRef.current }; delete novo[p.id]; gravarLocais(novo); }
+      }
+      const msgs = [...r.avisos];
+      if (!r.pedidos.length) msgs.push('Nenhum pedido foi reconhecido. Confira se o PDF tem texto (não é imagem escaneada).');
+      if (msgs.length) setAvisos({ tipo: 'alerta', texto: msgs.join('\n') });
+    } catch (e) {
+      setAvisos({ tipo: 'erro', texto: e instanceof ErroApi && e.status === 0 ? 'Perdi a conexão com o site. Confira a internet e tente de novo.' : mensagem(e) });
+    } finally { setImportando(false); }
+  };
+
+  // ---------- buscar produtos/cliente de novo ----------
+  const rebuscar = async (id: string) => {
+    const p = listaRef.current.find((x) => x.id === id);
+    if (!p) return;
+    setRebuscando((s) => new Set(s).add(id));
+    try {
+      const corpo = { cliente: p.dados.clientePdf, itens: p.dados.itens.map((i) => ({ codigo: i.codigoPdf ?? i.codigo, descricao: i.descricaoPdf ?? i.descricao })) };
+      const r = await api<{ casamentoCliente: { status: DadosPedido['statusCliente']; cliente: DadosPedido['cliente']; candidatos: DadosPedido['candidatosCliente'] }; itens: { casamento: Casamento }[] }>('/api/pedidos/casar', { corpo });
+      alterar(id, (d) => {
+        r.itens.forEach((novo, k) => {
+          const i = d.itens[k];
+          if (i && (!itemOk(i) || i.status === 'sugestao')) { i.produto = novo.casamento.produto; i.status = novo.casamento.status; i.candidatos = novo.casamento.candidatos; }
+        });
+        if (!d.cliente) { d.cliente = r.casamentoCliente.cliente; d.statusCliente = r.casamentoCliente.status; d.candidatosCliente = r.casamentoCliente.candidatos; }
+      }, 0);
+    } catch (e) { alterar(id, (d) => { d.erroEnvio = mensagem(e); }, 0); }
+    setRebuscando((s) => { const n = new Set(s); n.delete(id); return n; });
+  };
+
+  // ---------- criar orçamento ----------
+  const enviar = async (id: string, { silencioso = false } = {}) => {
+    setEnviando((s) => new Set(s).add(id));
+    if ((locaisRef.current[id] ?? listaRef.current.find((x) => x.id === id))?.dados.erroEnvio) alterar(id, (d) => { d.erroEnvio = null; }, 0);
+    try {
+      await descarregar(id); // o servidor confere as pendências no pedido gravado
+      const p = locaisRef.current[id] ?? listaRef.current.find((x) => x.id === id);
+      if (!p) return;
+      const itensIds = marcados(p.dados).map((i) => i.id);
+      if (!chaves.current.has(id)) chaves.current.set(id, crypto.randomUUID());
+      const chave = chaves.current.get(id)!;
+      let r: RespostaEnvio;
+      try {
+        r = await api<RespostaEnvio>(`/api/pedidos/${id}/enviar`, { corpo: { chave, forcar: false, itensIds } });
+      } catch (e) {
+        if (!(e instanceof ErroApi && e.status === 409 && e.dados.duplicado) || silencioso) throw e;
+        const ok = await confirmar({ titulo: 'Itens já enviados antes', texto: `${e.message}\n\nCriar outro orçamento mesmo assim?`, ok: 'Criar mesmo assim' });
+        if (!ok) throw new Error('Envio cancelado: item(ns) já enviados antes.');
+        r = await api<RespostaEnvio>(`/api/pedidos/${id}/enviar`, { corpo: { chave, forcar: true, itensIds } });
+      }
+      chaves.current.delete(id);
+      // o servidor devolve o pedido já com os itens marcados como enviados
+      sujos.current.delete(id); clearTimeout(timers.current.get(id));
+      gravarLocais({ ...locaisRef.current, [id]: r.pedido });
+      atualizarCache(r.pedido);
+    } catch (e) {
+      // erro de conexão ou do servidor: o envio pode ter acontecido. A mesma chave é reaproveitada na próxima tentativa.
+      if (e instanceof ErroApi && e.status > 0 && e.status < 500 && e.status !== 409) chaves.current.delete(id);
+      alterar(id, (d) => { d.erroEnvio = mensagem(e); }, 0);
+    } finally {
+      setEnviando((s) => { const n = new Set(s); n.delete(id); return n; });
+      qc.invalidateQueries({ queryKey: ['painel'] });
+    }
+  };
+
+  const enviarTodos = async () => {
+    setEnviandoTodos(true);
+    for (const p of listaRef.current.filter((x) => pronto(x.dados))) await enviar(p.id, { silencioso: true });
+    setEnviandoTodos(false);
+  };
+
+  // ---------- marcar o mesmo produto em todos os pedidos ----------
+  const grupos = useMemo(() => {
+    const g = new Map<string, { nome: string; pedidos: Set<string> }>();
+    for (const p of lista) for (const i of aEnviar(p.dados)) {
+      const k = chaveItem(i);
+      const x = g.get(k) || { nome: i.produto?.nome || i.descricaoPdf || i.descricao, pedidos: new Set<string>() };
+      x.pedidos.add(p.id); g.set(k, x);
+    }
+    return [...g.entries()].sort((a, b) => a[1].nome.localeCompare(b[1].nome));
+  }, [lista]);
+  const marcarSoEste = async () => {
+    if (!produtoMassa) { await confirmar({ titulo: 'Escolha um produto na lista.', ok: 'Ok', cancelar: 'Fechar' }); return; }
+    for (const p of lista) {
+      if (!aEnviar(p.dados).some((i) => i.selecionado !== (chaveItem(i) === produtoMassa))) continue;
+      alterar(p.id, (d) => { for (const i of aEnviar(d)) i.selecionado = chaveItem(i) === produtoMassa; });
+    }
+  };
+  const marcarTodosItens = () => {
+    for (const p of lista) if (aEnviar(p.dados).some((i) => !i.selecionado)) alterar(p.id, (d) => { for (const i of aEnviar(d)) i.selecionado = true; });
+  };
+
+  // ---------- tirar da tela os já enviados ----------
+  const tirarEnviados = async () => {
+    const ids = lista.filter((p) => completo(p.dados)).map((p) => p.id);
+    if (!(await confirmar({ titulo: `Tirar da tela ${ids.length} pedido(s) já enviados por completo?`, texto: 'Eles continuam no Histórico.', ok: 'Tirar da tela' }))) return;
+    try {
+      await api('/api/pedidos/arquivar', { corpo: { ids } });
+      qc.setQueryData<PedidoRegistro[]>(['pedidos'], (l) => (l || []).filter((p) => !ids.includes(p.id)));
+    } catch (e) { setAvisos({ tipo: 'erro', texto: mensagem(e) }); }
+  };
+
+  // ---------- ir até o pedido escolhido na busca rápida ----------
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash.startsWith('#p-') || !lista.length) return;
+    const el = document.getElementById(hash.slice(1));
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('ring-2', 'ring-sol'); setTimeout(() => el.classList.remove('ring-2', 'ring-sol'), 2000); }
+  }, [hash, lista.length]);
+
+  const prontos = lista.filter((p) => pronto(p.dados));
+  const comPend = lista.filter((p) => !completo(p.dados) && marcados(p.dados).length && pendencias(p.dados).length);
+  const enviadosTodos = lista.filter((p) => completo(p.dados));
+  const parciais = lista.filter((p) => !completo(p.dados) && p.dados.itens.some((i) => i.enviadoNo));
+  const visiveis = soPendencias ? lista.filter((p) => !completo(p.dados) && pendencias(p.dados).length) : lista;
+
+  return (
+    <div>
+      <Titulo titulo="Pedidos" descricao="Envie os PDFs dos pedidos, confira cliente e produtos e crie os orçamentos no Conta Azul."
+        acoes={salvo ? <span className="text-xs text-slate-500">{salvo}</span> : undefined} />
+
+      {status.data && !status.data.configurado && (
+        <Aviso tipo="erro" className="mb-4">Falta configurar o acesso ao Conta Azul (CA_CLIENT_ID e CA_CLIENT_SECRET nos segredos do Worker). Veja o LEIA-ME.</Aviso>
+      )}
+      {status.data && status.data.configurado && !status.data.conectado && (
+        <Aviso tipo="alerta" className="mb-4">O Conta Azul está desconectado. Sem a conexão não dá para procurar clientes e produtos nem criar orçamentos. Um administrador conecta na tela <a className="font-medium underline" href="/conta-azul">Conta Azul</a>.</Aviso>
+      )}
+
+      <ZonaArquivo aceita="application/pdf" multiplo desativado={importando}
+        titulo="Arraste os PDFs dos pedidos aqui" detalhe="ou clique para escolher · pode mandar vários arquivos e vários pedidos por arquivo" aoEscolher={importar} />
+
+      {importando && <Aviso className="mt-4"><span className="flex items-center gap-2"><Giro /> Lendo o PDF e procurando clientes e produtos no Conta Azul…</span></Aviso>}
+      {avisos && <Aviso tipo={avisos.tipo} className="mt-4">{avisos.texto}</Aviso>}
+
+      {consulta.isLoading && <Carregando />}
+      {consulta.error && <Aviso tipo="erro" className="mt-4">{mensagem(consulta.error)}</Aviso>}
+
+      {grupos.length > 0 && (
+        <section className="vidro mt-4 flex flex-wrap items-center gap-2 rounded-2xl px-4 py-3 text-sm">
+          <b className="text-tinta">Marcar em todos os pedidos:</b>
+          <Selecao value={grupos.some(([k]) => k === produtoMassa) ? produtoMassa : ''} onChange={(e) => setProdutoMassa(e.target.value)} className="w-auto max-w-sm">
+            <option value="">— escolha um produto —</option>
+            {grupos.map(([k, g]) => <option key={k} value={k}>{g.nome} ({g.pedidos.size} pedido{g.pedidos.size > 1 ? 's' : ''})</option>)}
+          </Selecao>
+          <Botao onClick={marcarSoEste}>Marcar só este produto</Botao>
+          <Botao variante="link" onClick={marcarTodosItens}>marcar todos os itens</Botao>
+          <small className="text-slate-500">Os itens desmarcados continuam no pedido para um orçamento depois.</small>
+        </section>
+      )}
+
+      {lista.length > 0 && (
+        <section className="vidro sticky top-14 z-20 mt-4 flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-sm lg:top-3">
+          <div className="text-slate-700">
+            <b>{lista.length}</b> pedido(s) · <b>{prontos.length}</b> pronto(s) · <b>{comPend.length}</b> com pendência · <b>{parciais.length}</b> enviado(s) em parte · <b>{enviadosTodos.length}</b> enviado(s) por completo
+          </div>
+          <label className="ml-auto flex items-center gap-2 text-slate-700">
+            <Caixinha marcado={soPendencias} aoMudar={setSoPendencias} /> mostrar só pedidos com pendência
+          </label>
+          <Botao variante="primario" disabled={!prontos.length || enviandoTodos} onClick={enviarTodos}>
+            {enviandoTodos ? <><Giro /> Criando…</> : prontos.length ? `Criar ${prontos.length} orçamento(s) pronto(s)` : 'Criar orçamentos prontos'}
+          </Botao>
+        </section>
+      )}
+
+      <div className="mt-4 flex flex-col gap-4">
+        {visiveis.map((p) => (
+          <PedidoCartao key={p.id} p={p}
+            alterar={(fn, ms) => alterar(p.id, fn, ms)}
+            escolherProduto={(itemId, produto) => escolherProduto(p.id, itemId, produto)}
+            rebuscar={() => rebuscar(p.id)} rebuscando={rebuscando.has(p.id)}
+            enviar={() => enviar(p.id)} enviando={enviando.has(p.id)} />
+        ))}
+      </div>
+
+      {enviadosTodos.length > 0 && (
+        <div className="mt-4 flex items-center gap-3">
+          <Botao onClick={tirarEnviados}>Tirar da tela os pedidos já enviados por completo</Botao>
+          <small className="text-slate-600">Eles continuam no Histórico.</small>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/* Cores do sistema: azul da Romeiro, azul-claro e amarelo da Congelart. */
+@theme {
+  --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-marca-50: #eef3fb;
+  --color-marca-100: #dde7f7;
+  --color-marca-200: #bccff0;
+  --color-marca-400: #5b84d6;
+  --color-marca-500: #2f5fc4;
+  --color-marca-600: #234fa8;
+  --color-marca-700: #1d4189;
+  --color-marca-900: #12284f;
+  --color-gelo: #8fcbea;
+  --color-sol: #f2b632;
+  --color-tinta: #0f1b2d;
+}
+
+/* Variáveis dos designs (onda, páginas de erro) com as cores do sistema */
+:root {
+  --dh-accent: #234fa8;
+  --dh-on-accent: #ffffff;
+  --dh-fg: #0f1b2d;
+  --dh-bg: #eef3fa;
+  --dh-muted: #5b6b80;
+  --dh-faint: #8a97a8;
+  --dh-well: #e3eaf5;
+  --dh-raised: #ffffff;
+  --dh-edge: rgb(15 27 45 / 0.08);
+  color-scheme: light;
+}
+
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0;
+  background: var(--dh-bg);
+  color: var(--dh-fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Onda como fundo fixo do sistema inteiro */
+.fundo-onda { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.fundo-onda .dh-wave { height: 100%; min-height: 100%; }
+
+/* cartões de vidro sobre o fundo */
+@utility vidro {
+  background: rgb(255 255 255 / 0.82);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  box-shadow: 0 1px 2px rgb(15 27 45 / 0.06), 0 8px 24px -12px rgb(15 27 45 / 0.18);
+}
+
+input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
