@@ -18,9 +18,9 @@ const HASH_FALSO = 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAA
 export const auth = new Hono<Ambiente>()
   .post('/auth/entrar', async (c) => {
     await limitar(c, c.env.LIMITE_IA, `login:${c.var.ip}`); // 20/min por IP
-    const corpo = z.object({ email: z.string().email().max(200), senha: z.string().min(1).max(200) }).safeParse(await c.req.json().catch(() => null));
+    const corpo = z.object({ email: z.string().trim().toLowerCase().email().max(200), senha: z.string().min(1).max(200) }).safeParse(await c.req.json().catch(() => null));
     if (!corpo.success) falha(400, 'Informe e-mail e senha.');
-    const email = corpo.data!.email.trim().toLowerCase();
+    const email = corpo.data!.email;
     const db = c.var.db;
     const chave = `${email}|${c.var.ip}`;
 

@@ -59,9 +59,13 @@ export const rotasHistorico = new Hono<Ambiente>()
     const db = c.var.db;
 
     let orcamentos = 0;
+    // o número do orçamento no Conta Azul é único: o que já está no histórico não entra de novo
+    // (os orçamentos criados por este site têm outra chave de idempotência, então só a chave não basta)
+    const jaTem = new Set((await db.select({ n: envios.numeroVenda }).from(envios).where(eq(envios.status, 'ok'))).map((x) => x.n));
     for (const [num, e] of Object.entries(b.enviados || {})) {
       for (const x of historicoAntigo(e)) {
-        if (x.numeroVenda == null) continue;
+        if (x.numeroVenda == null || jaTem.has(String(x.numeroVenda))) continue;
+        jaTem.add(String(x.numeroVenda));
         const r = await db.insert(envios).values({
           chaveIdempotencia: `backup:${num.toUpperCase()}:${x.numeroVenda}`, pedidoNumero: num.toUpperCase(), status: 'ok',
           numeroVenda: String(x.numeroVenda), idVenda: x.idVenda ?? null, total: x.total ?? null,

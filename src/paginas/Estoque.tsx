@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { produtoConfirmado } from '../../shared/regras';
 import type { ItemEstoque, ProdutoCA, RelatorioEstoque } from '../../shared/tipos';
 import { confirmar } from '../components/confirmar';
-import { Aviso, Botao, BuscaContaAzul, Caixinha, Carregando, Cartao, EntradaNumero, Etiqueta, Giro, Sugestoes, Titulo, ZonaArquivo, cx } from '../components/ui';
+import { Aviso, Botao, BuscaContaAzul, Caixinha, Cartao, EsqueletoPedidos, EntradaNumero, Etiqueta, Giro, Sugestoes, Titulo, ZonaArquivo, cx } from '../components/ui';
 import { receber } from '../lib/entrega';
 import { api, ErroApi, mensagem } from '../lib/api';
 import { dataBR, dataHora, fmtN } from '../lib/formato';
@@ -159,10 +159,10 @@ export function Estoque() {
         detalhe="arraste aqui ou clique para escolher · no celular dá para tirar a foto na hora" aoEscolher={(f) => ler(f[0])} />
       {lendo && <Aviso className="mt-4"><span className="flex items-center gap-2"><Giro /> Lendo o relatório e procurando os produtos no Conta Azul…</span></Aviso>}
       {msg && <Aviso tipo={msg.tipo} className="mt-4">{msg.texto}</Aviso>}
-      {!carregado && <Carregando />}
+      {!carregado && <div className="mt-4"><EsqueletoPedidos n={1} /></div>}
 
       {rel && (
-        <Cartao className="mt-4">
+        <Cartao className="surge mt-4">
           <div className="flex flex-wrap items-baseline gap-2">
             <div className="text-sm text-slate-700"><b className="text-tinta">{rel.titulo || 'Relatório de estoque'}</b>{rel.data ? ` · ${dataBR(rel.data)}` : ''} · <span className="text-xs text-slate-500">{rel.arquivo}</span></div>
             {feitos === rel.itens.length && <Botao variante="link" className="ml-auto text-sm" onClick={() => mudar(null)}>tirar este relatório da tela</Botao>}

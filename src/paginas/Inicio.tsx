@@ -6,7 +6,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { completo, marcados, pendencias, pronto } from '../../shared/regras';
 import type { PedidoRegistro } from '../../shared/tipos';
-import { Aviso, Botao, Cartao, cx, ZonaArquivo } from '../components/ui';
+import { Aviso, Botao, Cartao, cx, Esqueleto, EsqueletoLinhas, ZonaArquivo } from '../components/ui';
 import { api, mensagem } from '../lib/api';
 import { useConfig, useEu, usePedidos, useStatusCA } from '../lib/consultas';
 import { entregar } from '../lib/entrega';
@@ -69,7 +69,7 @@ export function Inicio() {
       </section>
 
       {ca && !ca.configurado && (
-        <Aviso tipo="erro">Falta configurar o acesso ao Conta Azul: preencha <code>CA_CLIENT_ID</code> e <code>CA_CLIENT_SECRET</code> (no <code>.env</code> para testar no computador, ou como segredos do Worker na Cloudflare).</Aviso>
+        <Aviso tipo="erro">Falta configurar o acesso ao Conta Azul: cole o Client ID e o Client Secret em <Link to="/configuracoes" className="font-medium underline">Configurações → Chaves de acesso</Link>.</Aviso>
       )}
       {ca?.erro && <Aviso tipo="alerta">O Conta Azul pediu para conectar de novo: {ca.erro} <Link to="/conta-azul" className="font-medium underline">Ver conexão</Link></Aviso>}
 
@@ -82,13 +82,13 @@ export function Inicio() {
       {/* resumo dos pedidos (mesma linha do site antigo) */}
       <Cartao>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-          <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          {pedidos.isLoading ? <div className="flex flex-wrap gap-5">{[0, 1, 2, 3, 4].map((k) => <Esqueleto key={k} className="h-4 w-28" />)}</div> : <div className="surge flex flex-wrap gap-x-5 gap-y-2 text-sm">
             <Contagem n={lista.length} rotulo="pedido(s) na tela" />
             <Contagem n={prontos.length} rotulo="pronto(s)" cor="text-emerald-300" />
             <Contagem n={comPend.length} rotulo="com pendência" cor={comPend.length ? 'text-amber-300' : undefined} />
             <Contagem n={parciais.length} rotulo="enviado(s) em parte" />
             <Contagem n={enviados.length} rotulo="enviado(s) por completo" />
-          </div>
+          </div>}
           <Botao variante="primario" className="sm:ml-auto" onClick={() => navegar('/pedidos')}>
             {prontos.length ? `Criar ${plural(prontos.length, 'orçamento pronto', 'orçamentos prontos')}` : 'Ver pedidos'}
           </Botao>
@@ -98,7 +98,7 @@ export function Inicio() {
         {!!atencao.length && (
           <div className="mt-4 border-t border-white/10 pt-3">
             <h2 className="mb-1 flex items-center gap-2 text-sm font-medium text-tinta"><AlertTriangle className="size-4 text-amber-300" /> Precisa de atenção</h2>
-            <ul className="divide-y divide-white/[0.06]">
+            <ul className="cascata divide-y divide-white/[0.06]">
               {atencao.slice(0, 6).map((x) => <LinhaAtencao key={x.id} p={x} />)}
             </ul>
             {atencao.length > 6 && <Link to="/pedidos" className="mt-1 inline-block text-xs text-gelo hover:underline">e mais {atencao.length - 6} em Pedidos</Link>}
@@ -120,7 +120,7 @@ export function Inicio() {
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Cartao>
           <h2 className="text-sm font-medium text-tinta">Orçamentos por dia <span className="font-normal text-slate-500">· últimos 14 dias</span></h2>
-          {p ? <GraficoDias porDia={p.porDia} /> : <div className="mt-3 h-40 rounded-xl bg-white/5" />}
+          {p ? <GraficoDias porDia={p.porDia} /> : <Esqueleto className="mt-3 h-44 w-full" />}
         </Cartao>
 
         <div className="grid gap-4">
@@ -129,8 +129,8 @@ export function Inicio() {
               <h2 className="text-sm font-medium text-tinta">Últimos orçamentos</h2>
               <Link to="/historico" className="text-xs font-medium text-gelo hover:underline">Ver histórico</Link>
             </div>
-            {!p ? <div className="mt-3 h-24 rounded-xl bg-white/5" /> : !p.ultimos.length ? <p className="mt-3 text-sm text-slate-600">Nenhum orçamento enviado ainda</p> : (
-              <ul className="mt-2 divide-y divide-white/[0.06]">
+            {!p ? <EsqueletoLinhas n={4} className="mt-3" /> : !p.ultimos.length ? <p className="mt-3 text-sm text-slate-600">Nenhum orçamento enviado ainda</p> : (
+              <ul className="cascata mt-2 divide-y divide-white/[0.06]">
                 {p.ultimos.map((u, k) => (
                   <li key={k} className="py-2 text-sm">
                     <div className="flex items-baseline gap-3">
@@ -153,7 +153,7 @@ export function Inicio() {
             {conferencia.data?.relatorio && (
               <p className="mt-2 text-sm text-amber-200">Há um relatório em conferência com {plural(conferencia.data.relatorio.itens.length, 'item', 'itens')}. <Link to="/estoque" className="underline">Continuar</Link></p>
             )}
-            {estoque.isLoading ? <div className="mt-3 h-10 rounded-xl bg-white/5" /> : !ultimoEstoque ? (
+            {estoque.isLoading ? <EsqueletoLinhas n={2} className="mt-3" /> : !ultimoEstoque ? (
               <p className="mt-2 text-sm text-slate-600">Nenhuma atualização de estoque feita ainda</p>
             ) : (
               <div className="mt-2 text-sm">
@@ -208,8 +208,10 @@ function Numero({ titulo, n, total }: { titulo: string; n?: number; total?: numb
   return (
     <div className="superficie min-w-0 rounded-xl p-3 sm:p-5">
       <p className="truncate text-xs text-slate-500">{titulo}</p>
-      <p className="mt-2 text-2xl font-medium text-tinta tabular-nums sm:text-3xl">{n ?? '—'}</p>
-      <p className="mt-1 truncate text-xs text-slate-600 tabular-nums">{total != null ? brl(total) : ' '}</p>
+      {n == null ? <><Esqueleto className="mt-3 h-7 w-12" /><Esqueleto className="mt-2 h-2.5 w-20" /></> : <>
+        <p className="surge mt-2 text-2xl font-medium text-tinta tabular-nums sm:text-3xl">{n}</p>
+        <p className="mt-1 truncate text-xs text-slate-600 tabular-nums">{total != null ? brl(total) : ' '}</p>
+      </>}
     </div>
   );
 }
@@ -240,8 +242,8 @@ function GraficoDias({ porDia }: { porDia: Painel['porDia'] }) {
             <button key={d.dia} type="button" aria-label={`${dataBR(d.dia)}: ${d.n} orçamento(s), ${brl(d.total)}`}
               onMouseEnter={() => setFoco(k)} onFocus={() => setFoco(k)} onBlur={() => setFoco(null)}
               className="flex h-full flex-1 items-end outline-none">
-              <span className={cx('w-full rounded-t-[4px] transition-colors', !d.n ? 'bg-white/10' : k === dias.length - 1 ? 'bg-marca-500' : foco === k ? 'bg-white/55' : 'bg-white/25')}
-                style={{ height: d.n ? `${Math.max(4, (d.n / max) * 100)}%` : '2px' }} />
+              <span className={cx('barra-cresce w-full rounded-t-[4px] transition-colors', !d.n ? 'bg-white/10' : k === dias.length - 1 ? 'bg-marca-500' : foco === k ? 'bg-white/55' : 'bg-white/25')}
+                style={{ height: d.n ? `${Math.max(4, (d.n / max) * 100)}%` : '2px', animationDelay: `${k * 25}ms` }} />
             </button>
           ))}
         </div>

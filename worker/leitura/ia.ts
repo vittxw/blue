@@ -48,7 +48,7 @@ async function perguntarUm(env: Env, modelo: string, p: Pergunta) {
 }
 
 export async function perguntarComReserva<T>(env: Env, modelos: string[], p: Pergunta, esquema: z.ZodType<T>) {
-  if (!env.NVIDIA_API_KEY) throw new ErroIA('A chave da NVIDIA (NVIDIA_API_KEY) não está configurada.', []);
+  if (!env.NVIDIA_API_KEY) throw new ErroIA('A chave da NVIDIA não está configurada (Configurações → Chaves de acesso).', []);
   const tentativas: Tentativa[] = [];
   for (const modelo of modelos) {
     const t0 = Date.now();

@@ -1,6 +1,6 @@
 // Registro de atividade (quem fez o quê e quando). Só administradores.
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Aviso, Botao, Carregando, Giro, Titulo } from '../components/ui';
+import { Aviso, Botao, EsqueletoTabela, Giro, Titulo } from '../components/ui';
 import { api, mensagem } from '../lib/api';
 import { dataHora } from '../lib/formato';
 
@@ -34,10 +34,10 @@ export function Atividade() {
   return (
     <div>
       <Titulo titulo="Atividade" descricao="Quem fez o quê no sistema, do mais recente para o mais antigo." />
-      {q.isLoading && <Carregando />}
+      {q.isLoading && <EsqueletoTabela linhas={8} colunas={3} rotulo="Carregando a atividade…" />}
       {q.error && <Aviso tipo="erro">{mensagem(q.error)}</Aviso>}
       {q.data && (
-        <ul className="superficie divide-y divide-slate-100 overflow-hidden rounded-xl">
+        <ul className="superficie surge cascata divide-y divide-slate-100 overflow-hidden rounded-xl">
           {linhas.map((r) => (
             <li key={r.id} className="flex flex-col gap-0.5 px-4 py-2.5 text-sm sm:flex-row sm:items-baseline sm:gap-4">
               <span className="w-32 shrink-0 text-xs text-slate-500 tabular-nums">{dataHora(r.criadoEm)}</span>

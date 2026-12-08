@@ -1,11 +1,13 @@
 // API do sistema (Cloudflare Worker). O front (React) é servido como arquivos estáticos pelo próprio Worker.
 import { Hono } from 'hono';
+import { HTTPException } from 'hono/http-exception';
 import { bodyLimit } from 'hono/body-limit';
 import { csrf } from 'hono/csrf';
 import { secureHeaders } from 'hono/secure-headers';
 import { abrirBanco } from './lib/db';
 import { carregarUsuario, ipDe, limitar, type Ambiente } from './lib/contexto';
 import { ErroHttp } from './lib/erros';
+import { aplicarSegredos } from './lib/segredos';
 import { rotasAdmin } from './rotas/admin';
 import { auth } from './rotas/auth';
 import { rotasContaAzul } from './rotas/contaazul';
@@ -34,6 +36,7 @@ app.use(async (c, next) => {
   }
 });
 app.use(carregarUsuario);
+app.use(aplicarSegredos); // chaves coladas pela tela completam o env (as da Cloudflare valem mais)
 app.use(async (c, next) => {
   await limitar(c, c.env.LIMITE_GERAL, c.var.usuario?.id ?? `ip:${c.var.ip}`);
   // quem precisa trocar a senha temporária só pode fazer isso (e sair)
@@ -56,6 +59,10 @@ app.route('/', rotasAdmin);
 app.notFound((c) => c.json({ erro: 'Rota não encontrada.' }, 404));
 app.onError((e, c) => {
   if (e instanceof ErroHttp) return c.json({ erro: e.message, ...e.extra }, e.status);
+  // erros do próprio Hono (ex.: CSRF de outro site = 403) mantêm o código, com mensagem em português
+  if (e instanceof HTTPException) {
+    return c.json({ erro: e.status === 403 ? 'Pedido recusado: ele não veio deste site.' : e.message || 'Pedido inválido.' }, e.status);
+  }
   console.error(e);
   // erros do banco com uma explicação que dá para agir
   const codigo = String((e as { code?: unknown }).code ?? (e as { cause?: { code?: unknown } }).cause?.code ?? '');

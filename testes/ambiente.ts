@@ -114,8 +114,8 @@ export function criarEnv(url: string, extra: Partial<Record<string, unknown>> = 
 }
 
 // Chama a API como o navegador: com a origem do site e o cookie da sessão
-export function navegador(env: Env) {
-  let cookie = '';
+export function navegador(env: Env, cookieInicial = '') {
+  let cookie = cookieInicial;
   return {
     get cookie() { return cookie; },
     sair() { cookie = ''; },

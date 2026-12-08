@@ -23,9 +23,8 @@ Site da equipe para:
 1. `npm install`
 2. Copie `.env.example` para `.env` e preencha:
    - **Supabase**: em *Connect* → *Session pooler*, copie o endereço (porta 5432) para `DATABASE_URL` e para `CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE`.
-   - `CA_CLIENT_ID` / `CA_CLIENT_SECRET`: credenciais do aplicativo no portal de desenvolvedores do Conta Azul.
-   - `NVIDIA_API_KEY`: chave de build.nvidia.com.
    - `CHAVE_CRIPTOGRAFIA`: 32 bytes aleatórios em base64. Gere com `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"`. Não troque depois de conectar o Conta Azul.
+   - As chaves do Conta Azul (`CA_CLIENT_ID` / `CA_CLIENT_SECRET`) e da NVIDIA (`NVIDIA_API_KEY`) podem ir aqui **ou** ser coladas depois no site, em *Configurações → Chaves de acesso* (veja abaixo).
 3. `npm run db:aplicar`: cria as tabelas no Supabase, no schema `app`, com RLS ligado e sem acesso pela API pública.
 4. `npm run criar-admin`: cria a primeira conta de administrador.
 5. `npm run dev` e abra o endereço que aparecer.
@@ -38,11 +37,21 @@ Faça uma vez só:
 npx wrangler hyperdrive create pedidos-supabase --connection-string="postgresql://...(Session pooler)..."
 # copie o id que aparecer para "hyperdrive" → "id" no wrangler.jsonc
 npx wrangler r2 bucket create pedidos-web-arquivos
+npx wrangler secret put CHAVE_CRIPTOGRAFIA
+# opcional: as três abaixo também podem ser coladas no site (Configurações → Chaves de acesso)
 npx wrangler secret put CA_CLIENT_ID
 npx wrangler secret put CA_CLIENT_SECRET
 npx wrangler secret put NVIDIA_API_KEY
-npx wrangler secret put CHAVE_CRIPTOGRAFIA
 ```
+
+### Chaves de acesso pela tela
+
+Em *Configurações → Chaves de acesso*, um administrador pode colar o Client ID e o Client Secret do Conta Azul e a chave da NVIDIA.
+- Ficam no banco **cifradas** (AES-GCM com a `CHAVE_CRIPTOGRAFIA`, que continua sendo segredo do Worker).
+- **Nunca voltam** para o navegador: a tela só mostra se a chave está configurada, quem gravou e quando.
+- Só administradores gravam ou apagam. Cada troca vai para a *Atividade*, sem o valor.
+- Se a mesma chave existir nos segredos da Cloudflare, vale a da Cloudflare, e a tela não deixa trocar.
+- **Com o login desligado** (`EXIGIR_LOGIN: "nao"`), qualquer pessoa com o endereço consegue trocar as chaves (ler, não). Ligue o login antes de usar de verdade.
 
 Depois disso, `npm run deploy` publica o site. No deploy pelo Git da Cloudflare, use o comando de build `npm run build` e o comando de deploy `npx wrangler deploy`.
 

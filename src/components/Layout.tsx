@@ -13,7 +13,7 @@ import { avisar, foiMeu, limparAvisos, marcarLidos, useIlha } from '../lib/ilha'
 import { ErrorCard } from '../designs/error-pages';
 import { api, ErroApi, mensagem } from '../lib/api';
 import { useEu, usePedidos, useStatusCA } from '../lib/consultas';
-import { Carregando, cx } from './ui';
+import { cx, Esqueleto, EsqueletoCartoes, EsqueletoLinhas } from './ui';
 
 type Item = { para: string; rotulo: string; icone: LucideIcon; admin?: boolean };
 const OPERACAO: Item[] = [
@@ -49,7 +49,26 @@ export function Layout() {
       </>
     );
   }
-  if (!eu.data) return <><FundoOnda /><div className="relative z-10"><Carregando /></div></>;
+  if (!eu.data) return (
+    // estrutura do site em skeleton enquanto descobre quem está entrando
+    <><FundoOnda />
+      <div role="status" aria-label="Abrindo o sistema…" className="relative z-10 min-h-screen lg:pl-[264px]">
+        <div className="fixed inset-y-0 left-0 hidden w-[264px] flex-col gap-3 border-r border-white/[0.06] bg-[var(--lateral)] p-4 lg:flex">
+          <Esqueleto className="h-10 w-40" />
+          <Esqueleto className="mt-4 h-2.5 w-16 opacity-60" />
+          {[0, 1, 2, 3].map((k) => <Esqueleto key={k} className="h-8 w-full" />)}
+          <Esqueleto className="mt-4 h-2.5 w-24 opacity-60" />
+          {[0, 1, 2].map((k) => <Esqueleto key={k} className="h-8 w-full" />)}
+        </div>
+        <div className="mx-auto w-full max-w-[1440px] space-y-4 px-4 py-6 sm:px-6 lg:px-8 lg:pt-16">
+          <Esqueleto className="h-7 w-56" />
+          <EsqueletoCartoes n={3} className="sm:grid-cols-3" />
+          <EsqueletoLinhas n={4} className="superficie rounded-xl p-5" />
+        </div>
+        <span className="sr-only">Abrindo o sistema…</span>
+      </div>
+    </>
+  );
   return (
     <>
       <FundoOnda />
@@ -66,7 +85,8 @@ export function Layout() {
         </aside>
         <IlhaStatus />
         <main className="mx-auto w-full max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 lg:pt-16 lg:pb-8">
-          <Outlet />
+          {/* cada página entra com um deslize curto */}
+          <div key={local.pathname} className="pagina-entra"><Outlet /></div>
         </main>
         <footer className="px-4 pb-6 text-center text-xs text-slate-500">Romeiro Soluções Empresariais · <i>Visão segura dos seus negócios!</i></footer>
       </div>
@@ -197,7 +217,7 @@ function Navegacao({ fechar }: { fechar: () => void }) {
   const comPendencia = (pedidos.data || []).filter((p) => !completo(p.dados) && pendencias(p.dados).length).length;
   const abertos = (pedidos.data || []).filter((p) => !completo(p.dados)).length;
   const selo: Record<string, ReactNode> = {
-    '/pedidos': abertos ? <span title={`${abertos} pedido(s) em aberto · ${comPendencia} com pendência`} className={cx('ml-auto rounded px-1.5 font-mono text-[11px] font-medium tabular-nums', comPendencia ? 'bg-sol text-black' : 'bg-white/10 text-slate-700')}>{abertos}</span> : null,
+    '/pedidos': abertos ? <span key={abertos} title={`${abertos} pedido(s) em aberto · ${comPendencia} com pendência`} className={cx('salta ml-auto rounded px-1.5 font-mono text-[11px] font-medium tabular-nums', comPendencia ? 'bg-sol text-black' : 'bg-white/10 text-slate-700')}>{abertos}</span> : null,
   };
 
   return (
@@ -215,18 +235,31 @@ function Navegacao({ fechar }: { fechar: () => void }) {
         {ADMINISTRACAO.filter((i) => !i.admin || admin).map((i) => <Link key={i.para} item={i} selo={i.para === '/conta-azul' && status.data && !status.data.conectado ? <span className="ml-auto size-2 rounded-full bg-red-500" title="Desconectado" /> : null} />)}
       </Secao>
 
+      {/* cartão da conexão: neutro enquanto verifica, e "configurar" quando ainda faltam as chaves do aplicativo */}
       <div className="mt-auto rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
-        <div className="flex items-center gap-2 text-[13px] font-medium text-tinta">
-          <span className={cx('size-2 rounded-full', status.data?.conectado ? 'bg-emerald-500' : 'bg-red-500')} />
-          {status.isLoading ? 'Verificando Conta Azul…' : status.data?.conectado ? 'Conta Azul conectado' : 'Conta Azul desconectado'}
-        </div>
-        <p className="mt-1 text-xs leading-5 text-slate-600">
-          {status.data?.conectado
-            ? `Conectado${status.data.conectadoPor ? ` por ${status.data.conectadoPor}` : ''}. Orçamentos e buscas funcionando.`
-            : status.data?.erro || (admin ? 'Conecte para importar pedidos e criar orçamentos.' : 'Peça a um administrador para conectar.')}
-        </p>
-        {!status.data?.conectado && admin && (
-          <NavLink to="/conta-azul" className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-lg bg-marca-600 text-xs font-medium text-white transition-colors hover:bg-marca-500">Conectar agora</NavLink>
+        {status.isLoading ? (
+          <div role="status" aria-label="Verificando Conta Azul…" className="space-y-2">
+            <div className="flex items-center gap-2"><span className="size-2 rounded-full bg-white/30" /><Esqueleto className="h-3 w-36" /></div>
+            <Esqueleto className="h-2.5 w-full" /><Esqueleto className="h-2.5 w-2/3" />
+          </div>
+        ) : (
+          <div className="surge">
+            <div className="flex items-center gap-2 text-[13px] font-medium text-tinta">
+              <span className={cx('size-2 rounded-full', !status.data ? 'bg-white/30' : status.data.conectado ? 'bg-emerald-500' : 'bg-red-500')} />
+              {!status.data ? 'Conta Azul sem resposta' : status.data.conectado ? 'Conta Azul conectado' : 'Conta Azul desconectado'}
+            </div>
+            <p className="mt-1 text-xs leading-5 text-slate-600">
+              {!status.data ? 'Não consegui ver a conexão agora; tento de novo em instantes.'
+                : status.data.conectado ? `Conectado${status.data.conectadoPor ? ` por ${status.data.conectadoPor}` : ''}. Orçamentos e buscas funcionando.`
+                : !status.data.configurado ? (admin ? 'Falta colar as chaves do aplicativo do Conta Azul.' : 'Peça a um administrador para configurar.')
+                : status.data.erro || (admin ? 'Conecte para importar pedidos e criar orçamentos.' : 'Peça a um administrador para conectar.')}
+            </p>
+            {status.data && !status.data.conectado && admin && (
+              <NavLink to={status.data.configurado ? '/conta-azul' : '/configuracoes'} className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-lg bg-marca-600 text-xs font-medium text-white transition-colors hover:bg-marca-500">
+                {status.data.configurado ? 'Conectar agora' : 'Configurar as chaves'}
+              </NavLink>
+            )}
+          </div>
         )}
       </div>
     </nav>

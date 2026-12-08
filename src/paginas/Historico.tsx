@@ -2,7 +2,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Download, Upload } from 'lucide-react';
 import { useState } from 'react';
-import { Aviso, Carregando, Entrada, Titulo } from '../components/ui';
+import { Aviso, Entrada, EsqueletoTabela, Titulo } from '../components/ui';
 import { api, mensagem } from '../lib/api';
 import { useEu } from '../lib/consultas';
 import { brl, dataHora } from '../lib/formato';
@@ -42,11 +42,11 @@ export function Historico() {
         </>} />
       <Entrada type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nº do pedido, cliente, orçamento, produto ou pessoa…" className="h-10 max-w-xl" />
       {msg && <Aviso tipo={msg.tipo} className="mt-4">{msg.texto}</Aviso>}
-      {h.isLoading && <Carregando />}
+      {h.isLoading && <div className="mt-4"><EsqueletoTabela linhas={8} colunas={6} rotulo="Carregando o histórico…" /></div>}
       {h.error && <Aviso tipo="erro" className="mt-4">{mensagem(h.error)}</Aviso>}
 
       {h.data && (
-        <div className="superficie mt-4 overflow-hidden rounded-xl">
+        <div className="superficie surge mt-4 overflow-hidden rounded-xl">
           {/* tabela em telas largas, cartões no celular */}
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-sm">

@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import type { Papel } from '../../shared/tipos';
 import { confirmar, perguntar } from '../components/confirmar';
-import { Aviso, Botao, Carregando, Cartao, Entrada, Rotulo, Selecao, Selo, Titulo } from '../components/ui';
+import { Aviso, Botao, Cartao, EsqueletoTabela, Entrada, Rotulo, Selecao, Selo, Titulo } from '../components/ui';
 import { api, mensagem } from '../lib/api';
 import { useEu } from '../lib/consultas';
 import { dataHora } from '../lib/formato';
@@ -69,9 +69,9 @@ export function Usuarios() {
         </form>
       </Cartao>
 
-      {lista.isLoading && <Carregando />}
+      {lista.isLoading && <EsqueletoTabela linhas={3} colunas={4} rotulo="Carregando as contas…" />}
       {lista.error && <Aviso tipo="erro">{mensagem(lista.error)}</Aviso>}
-      <div className="flex flex-col gap-2">
+      <div className="cascata flex flex-col gap-2">
         {lista.data?.map((u) => (
           <div key={u.id} className="superficie flex flex-col gap-3 rounded-xl p-4 md:flex-row md:items-center">
             <div className="min-w-0 flex-1">

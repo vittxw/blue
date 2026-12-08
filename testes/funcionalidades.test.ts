@@ -349,7 +349,9 @@ describe('estoque', () => {
 
   it('acha os produtos do relatório com o saldo atual do Conta Azul', async () => {
     const r = await admin.chamar('POST', '/api/estoque/casar', { corpo: { itens: [{ codigo: '1234', descricao: 'creme' }, { codigo: '', descricao: 'PRODUTO INEXISTENTE XYZ' }] } });
-    expect(r.json[0].casamento).toMatchObject({ status: 'codigo', produto: { id: 'p-1234', estoque: 40 } });
+    // o 1234 já foi confirmado num pedido antes, então vem da memória (como no site antigo); sem memória viria pelo código
+    expect(['memoria', 'codigo']).toContain(r.json[0].casamento.status);
+    expect(r.json[0].casamento.produto).toMatchObject({ id: 'p-1234', estoque: 40 });
     expect(r.json[1].casamento.status).toBe('nao_encontrado');
   });
 
@@ -398,6 +400,42 @@ describe('configurações, backup e atividade', () => {
     expect((await admin.chamar('POST', '/api/backup', { form: fd })).json).toMatchObject({ orcamentos: 1, produtos: 1 });
     const h = (await admin.chamar('GET', '/api/historico')).json;
     expect(h.find((x: { pedido: string }) => x.pedido === 'PED-ANTIGO')).toMatchObject({ numeroVenda: '555', itens: ['(pedido inteiro)'] });
+  });
+
+  it('chaves de acesso coladas pela tela: cifradas, nunca devolvidas, só admin, Cloudflare vale mais', async () => {
+    // mesmo banco, mas um Worker sem as chaves nos segredos da Cloudflare
+    const semChaves = criarEnv(banco.url, { CA_CLIENT_ID: '', CA_CLIENT_SECRET: '', NVIDIA_API_KEY: '', CHAVE_CRIPTOGRAFIA: env.CHAVE_CRIPTOGRAFIA });
+    const a = navegador(semChaves, admin.cookie);
+    const antes = (await a.chamar('GET', '/api/config/segredos')).json;
+    expect(antes.segredos.NVIDIA_API_KEY.origem).toBeNull();
+    expect((await a.chamar('GET', '/api/config')).json.iaConfigurada).toBe(false);
+
+    expect((await a.chamar('PUT', '/api/config/segredos', { corpo: { nome: 'NVIDIA_API_KEY', valor: 'tem espaço' } })).status).toBe(400);
+    expect((await a.chamar('PUT', '/api/config/segredos', { corpo: { nome: 'SENHA_DO_BANCO', valor: 'x' } })).status).toBe(400);
+    const gravou = await a.chamar('PUT', '/api/config/segredos', { corpo: { nome: 'NVIDIA_API_KEY', valor: '  nvapi-SEGREDO-123  ' } });
+    expect(gravou.status).toBe(200);
+    expect(gravou.json.segredos.NVIDIA_API_KEY).toMatchObject({ origem: 'site', por: 'Ana Admin' });
+
+    // passa a valer no servidor...
+    expect((await a.chamar('GET', '/api/config')).json.iaConfigurada).toBe(true);
+    // ...mas o valor nunca sai: nem na leitura, nem no banco em texto puro, nem na atividade
+    expect(JSON.stringify((await a.chamar('GET', '/api/config/segredos')).json)).not.toContain('SEGREDO');
+    const [linha] = await banco.sql`select valor::text as v from app.configuracoes where chave = 'segredos'`;
+    expect(linha.v).not.toContain('SEGREDO');
+    expect(JSON.stringify((await a.chamar('GET', '/api/atividade')).json)).not.toContain('SEGREDO');
+
+    // operador não vê nem grava
+    const op = navegador(semChaves);
+    expect((await op.chamar('GET', '/api/config/segredos')).status).toBe(401);
+
+    // no Worker com a chave na Cloudflare, ela vale mais e a tela não troca
+    const naCloudflare = await admin.chamar('PUT', '/api/config/segredos', { corpo: { nome: 'CA_CLIENT_ID', valor: 'outro' } });
+    expect(naCloudflare.status).toBe(409);
+
+    // apagar volta ao "não configurada"
+    const apagou = await a.chamar('PUT', '/api/config/segredos', { corpo: { nome: 'NVIDIA_API_KEY', valor: null } });
+    expect(apagou.json.segredos.NVIDIA_API_KEY.origem).toBeNull();
+    expect((await a.chamar('GET', '/api/config')).json.iaConfigurada).toBe(false);
   });
 
   it('atividade registra quem fez o quê', async () => {

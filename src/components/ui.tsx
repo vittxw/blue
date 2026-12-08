@@ -101,6 +101,73 @@ export function Carregando({ texto = 'Carregando…' }: { texto?: string }) {
   return <div className="flex items-center gap-2 p-6 text-sm text-slate-600"><Giro /> {texto}</div>;
 }
 
+// ---------- skeletons: o formato do que vai aparecer, enquanto carrega ----------
+export function Esqueleto({ className }: { className?: string }) {
+  return <span aria-hidden className={cx('esqueleto block h-3', className)} />;
+}
+// envolve os skeletons: anuncia "carregando" para leitor de tela e some com o resto da página
+function Carregando_({ rotulo, children, className }: { rotulo: string; children: ReactNode; className?: string }) {
+  return <div role="status" aria-label={rotulo} className={className}>{children}<span className="sr-only">{rotulo}</span></div>;
+}
+const larguras = ['w-3/4', 'w-1/2', 'w-2/3', 'w-5/6', 'w-2/5'];
+export function EsqueletoLinhas({ n = 3, className }: { n?: number; className?: string }) {
+  return (
+    <Carregando_ rotulo="Carregando…" className={cx('space-y-2.5', className)}>
+      {Array.from({ length: n }, (_, k) => <Esqueleto key={k} className={larguras[k % larguras.length]} />)}
+    </Carregando_>
+  );
+}
+export function EsqueletoTabela({ linhas = 6, colunas = 5, rotulo = 'Carregando a lista…' }: { linhas?: number; colunas?: number; rotulo?: string }) {
+  return (
+    <Carregando_ rotulo={rotulo} className="superficie overflow-hidden rounded-xl">
+      <div className="flex gap-4 border-b border-slate-200 px-4 py-3">
+        {Array.from({ length: colunas }, (_, c) => <Esqueleto key={c} className="h-2.5 flex-1 opacity-60" />)}
+      </div>
+      {Array.from({ length: linhas }, (_, l) => (
+        <div key={l} className="flex gap-4 border-b border-slate-100 px-4 py-3.5 last:border-0">
+          {Array.from({ length: colunas }, (_, c) => <Esqueleto key={c} className={cx('flex-1', (l + c) % 3 === 0 && 'max-w-[45%]')} />)}
+        </div>
+      ))}
+    </Carregando_>
+  );
+}
+// cartão de pedido: topo (nº, arquivo, selo), campos do cliente e algumas linhas de itens
+export function EsqueletoPedidos({ n = 2 }: { n?: number }) {
+  return (
+    <Carregando_ rotulo="Carregando os pedidos…" className="space-y-4">
+      {Array.from({ length: n }, (_, k) => (
+        <div key={k} className="superficie rounded-xl p-5">
+          <div className="flex items-center gap-3">
+            <Esqueleto className="h-8 w-32" /><Esqueleto className="w-40" /><Esqueleto className="ml-auto h-6 w-28 rounded-full" />
+          </div>
+          <div className="mt-5 grid gap-4 sm:grid-cols-4">
+            {[0, 1, 2, 3].map((c) => <div key={c} className={cx('space-y-2', c === 0 && 'sm:col-span-1')}><Esqueleto className="h-2.5 w-20 opacity-60" /><Esqueleto className="h-9 w-full" /></div>)}
+          </div>
+          <div className="mt-5 space-y-3">
+            {[0, 1, 2].map((l) => <div key={l} className="flex gap-4"><Esqueleto className="w-4" /><Esqueleto className="w-14" /><Esqueleto className="flex-1" /><Esqueleto className="w-1/4" /><Esqueleto className="w-16" /></div>)}
+          </div>
+          <div className="mt-5 flex justify-end gap-2"><Esqueleto className="h-9 w-40" /><Esqueleto className="h-9 w-36" /></div>
+        </div>
+      ))}
+    </Carregando_>
+  );
+}
+export function EsqueletoFormulario({ campos = 4 }: { campos?: number }) {
+  return (
+    <Carregando_ rotulo="Carregando…" className="superficie space-y-5 rounded-xl p-5">
+      {Array.from({ length: campos }, (_, k) => <div key={k} className="space-y-2"><Esqueleto className="h-2.5 w-32 opacity-60" /><Esqueleto className="h-9 w-full max-w-md" /></div>)}
+      <Esqueleto className="h-9 w-28" />
+    </Carregando_>
+  );
+}
+export function EsqueletoCartoes({ n = 3, className }: { n?: number; className?: string }) {
+  return (
+    <Carregando_ rotulo="Carregando…" className={cx('grid gap-4', className)}>
+      {Array.from({ length: n }, (_, k) => <div key={k} className="superficie space-y-3 rounded-xl p-5"><Esqueleto className="h-2.5 w-24 opacity-60" /><Esqueleto className="h-7 w-16" /><Esqueleto className="h-2.5 w-20" /></div>)}
+    </Carregando_>
+  );
+}
+
 export function Cartao({ children, className }: { children: ReactNode; className?: string }) {
   return <section className={cx('superficie rounded-xl p-5', className)}>{children}</section>;
 }

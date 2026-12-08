@@ -1,11 +1,11 @@
 // Pedidos: mesmas funções do site antigo, com a lista guardada no servidor e compartilhada pela equipe.
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { aEnviar, chaveItem, completo, itemOk, marcados, pendencias, pronto } from '../../shared/regras';
 import type { DadosPedido, PedidoRegistro, ProdutoCA } from '../../shared/tipos';
 import { confirmar } from '../components/confirmar';
-import { Aviso, Botao, Caixinha, Carregando, Giro, Selecao, Titulo, ZonaArquivo } from '../components/ui';
+import { Aviso, Botao, Caixinha, EsqueletoPedidos, Giro, Selecao, Titulo, ZonaArquivo } from '../components/ui';
 import { receber } from '../lib/entrega';
 import { marcarMeu, naIlha } from '../lib/ilha';
 import { api, ErroApi, mensagem } from '../lib/api';
@@ -327,7 +327,7 @@ export function Pedidos() {
         acoes={salvo ? <span className="text-xs text-slate-500">{salvo}</span> : undefined} />
 
       {status.data && !status.data.configurado && (
-        <Aviso tipo="erro" className="mb-4">Falta configurar o acesso ao Conta Azul (CA_CLIENT_ID e CA_CLIENT_SECRET nos segredos do Worker). Veja o LEIA-ME.</Aviso>
+        <Aviso tipo="erro" className="mb-4">Falta configurar o acesso ao Conta Azul: cole o Client ID e o Client Secret em <Link to="/configuracoes" className="font-medium underline">Configurações → Chaves de acesso</Link>.</Aviso>
       )}
       {status.data && status.data.configurado && !status.data.conectado && (
         <Aviso tipo="alerta" className="mb-4">O Conta Azul está desconectado. Sem a conexão não dá para procurar clientes e produtos nem criar orçamentos. Um administrador conecta na tela <a className="font-medium underline" href="/conta-azul">Conta Azul</a>.</Aviso>
@@ -339,7 +339,7 @@ export function Pedidos() {
       {importando && <Aviso className="mt-4"><span className="flex items-center gap-2"><Giro /> Lendo o PDF e procurando clientes e produtos no Conta Azul…</span></Aviso>}
       {avisos && <Aviso tipo={avisos.tipo} className="mt-4">{avisos.texto}</Aviso>}
 
-      {consulta.isLoading && <Carregando />}
+      {consulta.isLoading && <div className="mt-4"><EsqueletoPedidos /></div>}
       {consulta.error && <Aviso tipo="erro" className="mt-4">{mensagem(consulta.error)}</Aviso>}
 
       {grupos.length > 0 && (
@@ -369,7 +369,7 @@ export function Pedidos() {
         </section>
       )}
 
-      <div className="mt-4 flex flex-col gap-4">
+      <div className="cascata mt-4 flex flex-col gap-4">
         {visiveis.map((p) => (
           <PedidoCartao key={p.id} p={p}
             alterar={(fn, ms) => alterar(p.id, fn, ms)}

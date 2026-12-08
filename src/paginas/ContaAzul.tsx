@@ -1,9 +1,9 @@
 // Conexão com o Conta Azul (uma só, da empresa). Só administradores conectam e desconectam.
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { confirmar } from '../components/confirmar';
-import { Aviso, Botao, Carregando, Cartao, Entrada, Giro, Selo, Titulo } from '../components/ui';
+import { Aviso, Botao, Cartao, EsqueletoFormulario, Entrada, Giro, Selo, Titulo } from '../components/ui';
 import { api, mensagem } from '../lib/api';
 import { useEu, useStatusCA } from '../lib/consultas';
 import { dataHora } from '../lib/formato';
@@ -57,9 +57,9 @@ export function ContaAzul() {
     <div className="max-w-3xl">
       <Titulo titulo="Conta Azul" descricao="A conexão é única para a empresa: quando um administrador conecta, toda a equipe usa." />
       {msg && <Aviso tipo={msg.tipo} className="mb-4">{msg.texto}</Aviso>}
-      {status.isLoading && <Carregando />}
+      {status.isLoading && <EsqueletoFormulario campos={2} />}
       {s && (
-        <Cartao>
+        <Cartao className="surge">
           <div className="flex flex-wrap items-center gap-3">
             <Selo tipo={s.conectado ? 'ok' : 'ruim'}>{s.conectado ? 'Conectado' : 'Desconectado'}</Selo>
             {s.conectadoEm && <span className="text-sm text-slate-600">{s.conectado ? 'Conectado' : 'Última conexão'}{s.conectadoPor ? ` por ${s.conectadoPor}` : ''} em {dataHora(s.conectadoEm)}</span>}
@@ -68,7 +68,7 @@ export function ContaAzul() {
           {s.erro && <Aviso tipo="erro" className="mt-4">{s.erro}</Aviso>}
 
           {!s.configurado && (
-            <Aviso tipo="erro" className="mt-4">Falta configurar o acesso ao Conta Azul: CA_CLIENT_ID e CA_CLIENT_SECRET nos segredos do Worker (veja o LEIA-ME).</Aviso>
+            <Aviso tipo="erro" className="mt-4">Falta configurar o acesso ao Conta Azul: cole o Client ID e o Client Secret em <Link to="/configuracoes" className="font-medium underline">Configurações → Chaves de acesso</Link>.</Aviso>
           )}
           {!s.conectado && s.configurado && !admin && <p className="mt-4 text-sm text-slate-600">Peça a um administrador para conectar o Conta Azul.</p>}
 

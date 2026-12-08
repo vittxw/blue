@@ -110,3 +110,63 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
 @media (prefers-reduced-motion: reduce) {
   .ilha-painel, .ilha-painel[data-aberta] { transform: none; }
 }
+
+/* ---------- Carregamento e movimento ----------
+   Skeleton: blocos cinza com um brilho que passa devagar, no formato do que vai aparecer.
+   Entrada: a página e as listas chegam com um deslize curto (6px), nada que atrapalhe o trabalho. */
+@layer components {
+  .esqueleto {
+    position: relative;
+    overflow: hidden;
+    border-radius: 6px;
+    background: rgb(255 255 255 / 0.06);
+  }
+  .esqueleto::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent);
+    animation: brilho 1.4s var(--ease-padrao) infinite;
+  }
+}
+@keyframes brilho { to { transform: translateX(100%); } }
+
+@keyframes chegar {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes surgir { from { opacity: 0; } to { opacity: 1; } }
+@keyframes saltar {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+/* a página que acabou de abrir */
+.pagina-entra { animation: chegar 260ms var(--ease-padrao) both; }
+/* conteúdo que chega depois do skeleton */
+.surge { animation: surgir 220ms var(--ease-padrao) both; }
+/* itens de lista/grade em cascata (até 12; o resto chega junto) */
+.cascata > * { animation: chegar 280ms var(--ease-padrao) both; }
+.cascata > :nth-child(2) { animation-delay: 30ms; }
+.cascata > :nth-child(3) { animation-delay: 60ms; }
+.cascata > :nth-child(4) { animation-delay: 90ms; }
+.cascata > :nth-child(5) { animation-delay: 120ms; }
+.cascata > :nth-child(6) { animation-delay: 150ms; }
+.cascata > :nth-child(7) { animation-delay: 180ms; }
+.cascata > :nth-child(8) { animation-delay: 210ms; }
+.cascata > :nth-child(9) { animation-delay: 240ms; }
+.cascata > :nth-child(10) { animation-delay: 270ms; }
+.cascata > :nth-child(11) { animation-delay: 300ms; }
+.cascata > :nth-child(n + 12) { animation-delay: 330ms; }
+/* número que mudou (contador da navegação, totais) dá um pulinho */
+.salta { animation: saltar 320ms var(--ease-padrao); }
+
+@media (prefers-reduced-motion: reduce) {
+  .esqueleto::after { animation: none; }
+  .pagina-entra, .surge, .cascata > *, .salta { animation: none; }
+}
+/* barras do gráfico do início crescem da base ao aparecer */
+@keyframes crescer { from { transform: scaleY(0); } to { transform: none; } }
+.barra-cresce { transform-origin: 50% 100%; animation: crescer 520ms var(--ease-padrao) both; }
+@media (prefers-reduced-motion: reduce) { .barra-cresce { animation: none; } }
