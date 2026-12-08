@@ -386,6 +386,16 @@ describe('estoque', () => {
     expect(h.itens.map((x: { ok: boolean }) => x.ok)).toEqual([true, false]);
     expect(h.itens[1].erro).toBe('no Conta Azul está 100');
   });
+
+  it('conferir usa a listagem (sem uma chamada por produto) e saldo zero confere', async () => {
+    ca.produtos.push({ id: 'p-zero', nome: 'PICOLE ZERADO', codigo: '0000', saldo: 0, valor_venda: 1 });
+    try {
+      ca.chamadas.length = 0;
+      const c = await admin.chamar('POST', '/api/estoque/conferir', { corpo: { itens: [{ idProduto: 'p-zero', nome: 'PICOLE ZERADO', quantidade: 0 }, { idProduto: 'p-1234', nome: 'x', quantidade: 40 }] } });
+      expect(c.json).toEqual([{ idProduto: 'p-zero', saldo: 0, ok: true }, { idProduto: 'p-1234', saldo: 40, ok: true }]);
+      expect(ca.chamadas.filter((x) => x.startsWith('GET /v1/produtos/'))).toEqual([]);
+    } finally { ca.produtos.pop(); }
+  });
 });
 
 describe('configurações, backup e atividade', () => {

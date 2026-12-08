@@ -192,6 +192,20 @@ export async function buscarClientes(env: Env, db: Banco, f: { documento?: strin
 
 export const lerProduto = (env: Env, db: Banco, id: string) => chamar<ProdutoBruto>(env, db, 'GET', `/v1/produtos/${encodeURIComponent(id)}`);
 
+// Saldo atual de vários produtos de uma vez: a listagem traz o saldo de todos em poucas chamadas
+// (uma por produto era lenta e, para alguns produtos, o Conta Azul não devolve o detalhe).
+// Só quem não veio na listagem (inativo) é lido um a um.
+export async function saldosAtuais(env: Env, db: Banco, ids: string[]) {
+  const mapa = new Map<string, number | null>();
+  if (!ids.length) return mapa;
+  for (const p of await listarTodosProdutos(env, db)) mapa.set(p.id, p.estoque);
+  for (const id of new Set(ids)) {
+    if (mapa.get(id) != null) continue;
+    try { mapa.set(id, saldoDe(await lerProduto(env, db, id))); } catch (e) { console.error(`saldo do produto ${id}:`, e); mapa.set(id, null); }
+  }
+  return mapa;
+}
+
 // ---------- vendas ----------
 export async function proximoNumero(env: Env, db: Banco) {
   const r = await chamar<unknown>(env, db, 'GET', '/v1/venda/proximo-numero');

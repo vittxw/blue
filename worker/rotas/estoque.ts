@@ -14,13 +14,10 @@ import { lerRelatorioEstoque } from '../leitura/estoque';
 
 // completa o saldo atual dos produtos encontrados (se a listagem não trouxe)
 async function comSaldoAtual<T extends { casamento: { produto: ProdutoCA | null } }>(c: Ctx, itens: T[]) {
-  for (const i of itens) {
-    const p = i.casamento.produto;
-    if (p && p.estoque == null) {
-      const v = ca.saldoDe(await ca.lerProduto(c.env, c.var.db, p.id).catch(() => null));
-      if (v != null) p.estoque = v;
-    }
-  }
+  const sem = itens.map((i) => i.casamento.produto).filter((p): p is ProdutoCA => !!p && p.estoque == null);
+  if (!sem.length) return itens;
+  const saldos = await ca.saldosAtuais(c.env, c.var.db, sem.map((p) => p.id));
+  for (const p of sem) p.estoque = saldos.get(p.id) ?? null;
   return itens;
 }
 
@@ -96,11 +93,11 @@ export const rotasEstoque = new Hono<Ambiente>()
     usuario(c);
     const r = z.object({ itens: z.array(z.object({ idProduto: z.string().max(100), nome: z.string().max(500), quantidade: z.number() })).min(1).max(2000) }).safeParse(await c.req.json().catch(() => null));
     if (!r.success) falha(400, 'Dados inválidos.');
-    const out: { idProduto: string; saldo: number | null; ok: boolean }[] = [];
-    for (const i of r.data!.itens) {
-      const saldo = ca.saldoDe(await ca.lerProduto(c.env, c.var.db, i.idProduto).catch(() => null));
-      out.push({ idProduto: i.idProduto, saldo, ok: saldo != null && Math.abs(saldo - i.quantidade) < 1e-6 });
-    }
+    const saldos = await ca.saldosAtuais(c.env, c.var.db, r.data!.itens.map((i) => i.idProduto));
+    const out = r.data!.itens.map((i) => {
+      const saldo = saldos.get(i.idProduto) ?? null;
+      return { idProduto: i.idProduto, saldo, ok: saldo != null && Math.abs(saldo - i.quantidade) < 1e-6 };
+    });
     // marca no histórico mais recente de planilha
     const [h] = await c.var.db.select().from(estoqueHistorico).where(eq(estoqueHistorico.tipo, 'planilha')).orderBy(desc(estoqueHistorico.criadoEm)).limit(1);
     if (h) {
