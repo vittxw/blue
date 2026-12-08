@@ -1,5 +1,5 @@
 // Login próprio: e-mail + senha. Sem cadastro aberto — quem cria contas é o administrador (rotas/usuarios.ts).
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, inArray, ne, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { sessoes, tentativasLogin, usuarios } from '../db/schema';
@@ -10,7 +10,8 @@ import { getCookie } from 'hono/cookie';
 
 export const senhaForte = z.string().min(10, 'A senha precisa ter pelo menos 10 caracteres.').max(200);
 
-const MAX_FALHAS = 5;
+const MAX_FALHAS = 5; // por e-mail + IP
+const MAX_FALHAS_CONTA = 20; // por conta, somando todos os IPs
 const BLOQUEIO_MS = 15 * 60 * 1000;
 // hash de uma senha qualquer, para gastar o mesmo tempo quando o e-mail não existe
 const HASH_FALSO = 'pbkdf2$100000$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
@@ -22,25 +23,33 @@ export const auth = new Hono<Ambiente>()
     if (!corpo.success) falha(400, 'Informe e-mail e senha.');
     const email = corpo.data!.email;
     const db = c.var.db;
-    const chave = `${email}|${c.var.ip}`;
-
-    const [t] = await db.select().from(tentativasLogin).where(eq(tentativasLogin.chave, chave));
-    if (t?.bloqueadoAte && t.bloqueadoAte > new Date()) {
-      const min = Math.ceil((t.bloqueadoAte.getTime() - Date.now()) / 60000);
-      falha(429, `Muitas tentativas erradas. Tente de novo em ${min} minuto(s) ou peça ao administrador para redefinir sua senha.`);
+    // dois contadores: este e-mail neste IP (5 erros) e a conta vinda de qualquer IP (20 erros),
+    // para quem troca de IP não ficar chutando senha sem parar
+    const contadores = [{ chave: `${email}|${c.var.ip}`, max: MAX_FALHAS }, { chave: `conta|${email}`, max: MAX_FALHAS_CONTA }];
+    const atuais = await db.select().from(tentativasLogin).where(inArray(tentativasLogin.chave, contadores.map((k) => k.chave)));
+    for (const t of atuais) {
+      if (t.bloqueadoAte && t.bloqueadoAte > new Date()) {
+        const min = Math.ceil((t.bloqueadoAte.getTime() - Date.now()) / 60000);
+        falha(429, `Muitas tentativas erradas. Tente de novo em ${min} minuto(s) ou peça ao administrador para redefinir sua senha.`);
+      }
     }
 
     const [u] = await db.select().from(usuarios).where(eq(usuarios.email, email));
     const ok = await conferirSenha(corpo.data!.senha, u?.senhaHash || HASH_FALSO);
     if (!u || !ok || !u.ativo) {
-      const falhas = (t?.falhas || 0) + 1;
-      const bloqueadoAte = falhas >= MAX_FALHAS ? new Date(Date.now() + BLOQUEIO_MS) : null;
-      await db.insert(tentativasLogin).values({ chave, falhas: bloqueadoAte ? 0 : falhas, bloqueadoAte })
-        .onConflictDoUpdate({ target: tentativasLogin.chave, set: { falhas: bloqueadoAte ? 0 : falhas, bloqueadoAte, atualizadoEm: sql`now()` } });
+      for (const { chave, max } of contadores) {
+        const t = atuais.find((x) => x.chave === chave);
+        // erros antigos (mais de 15 min sem tentar) não contam mais
+        const recente = t && Date.now() - t.atualizadoEm.getTime() < BLOQUEIO_MS;
+        const falhas = (recente ? t.falhas : 0) + 1;
+        const bloqueadoAte = falhas >= max ? new Date(Date.now() + BLOQUEIO_MS) : null;
+        await db.insert(tentativasLogin).values({ chave, falhas: bloqueadoAte ? 0 : falhas, bloqueadoAte })
+          .onConflictDoUpdate({ target: tentativasLogin.chave, set: { falhas: bloqueadoAte ? 0 : falhas, bloqueadoAte, atualizadoEm: sql`now()` } });
+      }
       await registrar(c, 'login.falhou', email);
       falha(401, 'E-mail ou senha incorretos.');
     }
-    await db.delete(tentativasLogin).where(eq(tentativasLogin.chave, chave));
+    await db.delete(tentativasLogin).where(inArray(tentativasLogin.chave, contadores.map((k) => k.chave)));
     await criarSessao(c, u!.id);
     await db.update(usuarios).set({ ultimoAcesso: new Date() }).where(eq(usuarios.id, u!.id));
     c.set('usuario', { id: u!.id, nome: u!.nome, email: u!.email, papel: u!.papel, trocarSenha: u!.trocarSenha });

@@ -48,5 +48,10 @@
     "esbuild@0.28.2": true,
     "workerd@1.20261201.1": true,
     "workerd@1.20261203.1": true
+  },
+  "overrides": {
+    "unzipper": "^0.12.5",
+    "uuid": "^11.1.1",
+    "glob": "^15.0.2"
   }
 }

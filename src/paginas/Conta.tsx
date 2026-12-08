@@ -8,8 +8,8 @@ import { Aviso, BotaoTema, Botao, Cartao, Entrada, Giro, Rotulo, Titulo } from '
 import { api, mensagem } from '../lib/api';
 import { useEu } from '../lib/consultas';
 
-// só caminhos internos (evita redirecionar para outro site)
-const destino = (v: string | null) => (v && v.startsWith('/') && !v.startsWith('//') ? v : '/');
+// só caminhos internos (evita redirecionar para outro site): começa com "/", mas não "//" nem "/\"
+const destino = (v: string | null) => (v && v.startsWith('/') && v[1] !== '/' && v[1] !== '\\' ? v : '/');
 
 export function Entrar() {
   const [busca] = useSearchParams();

@@ -2,6 +2,7 @@
 // Segue o dia a dia: entrar, conectar o Conta Azul, importar PDF, conferir, criar orçamento, estoque, histórico.
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { DadosPedido, PedidoRegistro } from '../shared/tipos';
+import app from '../worker/index';
 import { gerarHashSenha } from '../worker/lib/cripto';
 import { contaAzulFalso, criarEnv, navegador, subirBanco } from './ambiente';
 import { TOTVS } from './amostras';
@@ -57,6 +58,15 @@ describe('login e segurança', () => {
     const r = await n.chamar('POST', '/api/auth/entrar', { corpo: { email: 'alvo@x.com', senha: 'qualquer' } });
     expect(r.status).toBe(429);
     expect(r.json.erro).toMatch(/Muitas tentativas/);
+  });
+
+  it('trocar de IP não adianta: a conta trava depois de 20 erros somando todos os IPs', async () => {
+    const tentar = (ip: string, senha: string) => app.request('http://localhost/api/auth/entrar', {
+      method: 'POST', headers: { Origin: 'http://localhost', 'Content-Type': 'application/json', 'CF-Connecting-IP': ip },
+      body: JSON.stringify({ email: 'rodizio@x.com', senha }),
+    }, env);
+    for (let i = 0; i < 20; i++) expect((await tentar(`10.0.0.${i}`, `x${i}`)).status).toBe(401);
+    expect((await tentar('10.0.1.99', 'qualquer')).status).toBe(429);
   });
 
   it('entra com a senha certa e recebe o cookie da sessão', async () => {
@@ -143,6 +153,14 @@ describe('conexão com o Conta Azul', () => {
     const r = await admin.chamar('GET', '/api/produtos?q=sorvete');
     expect(r.status).toBe(503);
     expect(r.json.erro).toMatch(/não conectado/);
+  });
+
+  it('o retorno automático sem "state" é recusado (um link pode trazer o código da conta de outra pessoa)', async () => {
+    const tokensAntes = ca.tokensEmitidos;
+    const r = await admin.chamar('GET', '/api/conta-azul/retorno?code=codigo-de-outra-conta');
+    expect(r.status).toBe(302);
+    expect(ca.tokensEmitidos).toBe(tokensAntes);
+    expect((await admin.chamar('GET', '/api/conta-azul/status')).json.conectado).toBe(false);
   });
 
   it('conecta colando o endereço de retorno; o código de outro login é recusado', async () => {

@@ -13,8 +13,11 @@ const retornoProprio = (c: Ctx) => {
   try { return new URL(c.env.CA_REDIRECT_URI).origin === new URL(c.req.url).origin; } catch { return false; }
 };
 
-async function trocarCodigo(c: Ctx, code: string, estado: string | null) {
+// estado: prova de que foi este admin quem abriu o login do Conta Azul. É obrigatório no retorno automático
+// (um GET que qualquer link pode disparar); no colar manual (POST, já protegido contra outro site) pode faltar.
+async function trocarCodigo(c: Ctx, code: string, estado: string | null, exigirEstado = false) {
   const u = exigirAdmin(c);
+  if (exigirEstado && !estado) falha(400, 'Retorno do Conta Azul sem a identificação do login. Clique em "Abrir login do Conta Azul" de novo.');
   const db = c.var.db;
   await db.delete(oauthEstados).where(lt(oauthEstados.expiraEm, new Date()));
   if (estado) {
@@ -45,7 +48,7 @@ export const rotasContaAzul = new Hono<Ambiente>()
     const erro = c.req.query('error');
     if (erro) return c.redirect(`/conta-azul?erro=${encodeURIComponent(c.req.query('error_description') || erro)}`);
     try {
-      await trocarCodigo(c, c.req.query('code') || '', c.req.query('state') || null);
+      await trocarCodigo(c, c.req.query('code') || '', c.req.query('state') || null, true);
       return c.redirect('/conta-azul?conectado=1');
     } catch (e) {
       return c.redirect(`/conta-azul?erro=${encodeURIComponent(e instanceof Error ? e.message : 'falha ao conectar')}`);

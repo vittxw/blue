@@ -34,8 +34,7 @@
     // Precisa ser IGUAL à URL de redirecionamento cadastrada no aplicativo do Conta Azul.
     // Com domínio próprio, use https://SEU-DOMINIO/api/conta-azul/retorno (a conexão fica automática).
     "CA_REDIRECT_URI": "https://www.contaazul.com",
-    // TEMPORÁRIO: "nao" deixa entrar sem login (todos entram como "Equipe", com acesso de administrador).
-    // Troque para "sim" assim que as contas da equipe forem criadas.
-    "EXIGIR_LOGIN": "nao"
+    // Login obrigatório. "nao" deixaria qualquer pessoa com o endereço entrar como administrador.
+    "EXIGIR_LOGIN": "sim"
   }
 }
