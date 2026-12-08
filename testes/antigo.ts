@@ -3,7 +3,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-export const PASTA_ANTIGA = resolve(__dirname, '../../pedidos-contaazul');
+// (ou em outro lugar, apontado por PASTA_ANTIGA=caminho)
+export const PASTA_ANTIGA = process.env.PASTA_ANTIGA ? resolve(process.env.PASTA_ANTIGA) : resolve(__dirname, '../../pedidos-contaazul');
 export const temAntigo = existsSync(resolve(PASTA_ANTIGA, 'src/formatos.js'));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -165,7 +165,11 @@ export function Estoque() {
         <Cartao className="surge mt-4">
           <div className="flex flex-wrap items-baseline gap-2">
             <div className="text-sm text-slate-700"><b className="text-tinta">{rel.titulo || 'Relatório de estoque'}</b>{rel.data ? ` · ${dataBR(rel.data)}` : ''} · <span className="text-xs text-slate-500">{rel.arquivo}</span></div>
-            {feitos === rel.itens.length && <Botao variante="link" className="ml-auto text-sm" onClick={() => mudar(null)}>tirar este relatório da tela</Botao>}
+            {/* como no site antigo: dá para tirar a qualquer hora (com confirmação se ainda falta conferir) */}
+            <Botao variante="link" className="ml-auto text-sm" onClick={async () => {
+              if (feitos < rel.itens.length && !(await confirmar({ titulo: 'Tirar o relatório da tela?', texto: `${rel.itens.length - feitos} produto(s) ainda não foram conferidos no Conta Azul. O histórico continua guardado.`, ok: 'Tirar da tela' }))) return;
+              mudar(null);
+            }}>tirar este relatório da tela</Botao>
           </div>
           <p className="mt-2 text-sm text-slate-600">
             <b>{rel.itens.length}</b> produto(s) no relatório · <b>{rel.itens.filter(produtoConfirmado).length}</b> com produto do Conta Azul · <b>{rel.itens.filter((i) => i.naPlanilha).length}</b> na planilha · <b>{feitos}</b> conferido(s) no Conta Azul · total {fmtN(rel.itens.reduce((s, i) => s + (Number(i.novo) || 0), 0))} potes
