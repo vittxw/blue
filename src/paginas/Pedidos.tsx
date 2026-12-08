@@ -12,6 +12,7 @@ import { marcarMeu, naIlha } from '../lib/ilha';
 import { api, apiAoVivo, ErroApi, mensagem } from '../lib/api';
 import { inicial, leituraReducer, type AcaoLeitura, type EstadoLeitura } from '../lib/leituraAoVivo';
 import { usePedidos, useStatusCA } from '../lib/consultas';
+import { brl } from '../lib/formato';
 import { juntar } from '../lib/juntar';
 import { PedidoCartao } from './PedidoCartao';
 
@@ -251,7 +252,24 @@ export function Pedidos() {
   };
 
   // ---------- criar orçamento ----------
+  // resumo do que vai para o Conta Azul, para a pergunta "deseja enviar?"
+  const resumoEnvio = (d: DadosPedido) => {
+    const itens = marcados(d);
+    const total = itens.reduce((s, i) => s + Number(i.quantidade) * Number(i.valor), 0);
+    return { total, texto: `Cliente: ${d.cliente?.nome || d.clientePdf.nome}\nItens: ${itens.length}\nTotal: ${brl(total)}` };
+  };
+
   const enviar = async (id: string, { silencioso = false } = {}) => {
+    if (!silencioso) {
+      const p = locaisRef.current[id] ?? listaRef.current.find((x) => x.id === id);
+      if (!p) return;
+      const ok = await confirmar({
+        titulo: `Criar o orçamento do pedido ${p.dados.numero} no Conta Azul?`,
+        texto: `${resumoEnvio(p.dados).texto}\n\nO orçamento é criado direto no Conta Azul.`,
+        ok: 'Sim, criar orçamento', cancelar: 'Não',
+      });
+      if (!ok) return;
+    }
     setEnviando((s) => new Set(s).add(id));
     if ((locaisRef.current[id] ?? listaRef.current.find((x) => x.id === id))?.dados.erroEnvio) alterar(id, (d) => { d.erroEnvio = null; }, 0);
     try {
@@ -294,8 +312,17 @@ export function Pedidos() {
   };
 
   const enviarTodos = async () => {
+    const lista = listaRef.current.filter((x) => pronto(x.dados));
+    if (!lista.length) return;
+    const total = lista.reduce((s, p) => s + resumoEnvio(p.dados).total, 0);
+    const ok = await confirmar({
+      titulo: `Criar ${lista.length} orçamento(s) no Conta Azul?`,
+      texto: `${lista.slice(0, 8).map((p) => `Pedido ${p.dados.numero} · ${p.dados.cliente?.nome || p.dados.clientePdf.nome} · ${brl(resumoEnvio(p.dados).total)}`).join('\n')}${lista.length > 8 ? `\n… e mais ${lista.length - 8}` : ''}\n\nTotal: ${brl(total)}`,
+      ok: 'Sim, criar todos', cancelar: 'Não',
+    });
+    if (!ok) return;
     setEnviandoTodos(true);
-    for (const p of listaRef.current.filter((x) => pronto(x.dados))) await enviar(p.id, { silencioso: true });
+    for (const p of lista) await enviar(p.id, { silencioso: true });
     setEnviandoTodos(false);
   };
 
