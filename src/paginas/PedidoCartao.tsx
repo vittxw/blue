@@ -35,6 +35,10 @@ export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolh
   const estado = feito ? <Selo tipo="ok">Enviado por completo</Selo>
     : pend.length ? <Selo tipo="atencao">{pend.length} pendência(s)</Selo>
       : <Selo tipo="ok">{inteiro ? 'Pronto para enviar' : `Pronto: ${nMarc} de ${nTodos} itens`}</Selo>;
+  // deixa claro que nada foi para o Conta Azul até alguém clicar em "Criar orçamento"
+  const rascunho = feito ? null
+    : p.envios.length ? <Selo>Parte enviada (nº {p.envios.map((e) => e.numeroVenda).join(', ')}) · resto em rascunho</Selo>
+      : <Selo>Rascunho · não enviado</Selo>;
 
   const escolherCliente = (c: ClienteCA) => alterar((d) => { d.cliente = c; d.statusCliente = 'manual'; });
   const mudarItem = (id: string, fn: (i: ItemPedido) => void) => alterar((d) => { const i = d.itens.find((x) => x.id === id); if (i) fn(i); });
@@ -47,7 +51,7 @@ export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolh
           <Entrada value={p.numero} disabled={bloqueado} onChange={(e) => { const v = e.target.value; alterar((d) => { d.numero = v; }); }} className="font-medium" />
         </Rotulo>
         <div className="min-w-0 flex-1 truncate pb-2 text-xs text-slate-500">{p.arquivos.length ? `de ${p.arquivos.join(', ')}` : ''}</div>
-        <div className="pb-1.5">{estado}</div>
+        <div className="flex flex-wrap justify-end gap-1.5 pb-1.5">{rascunho}{estado}</div>
       </div>
 
       {/* cliente, data, prazo, pagamento */}

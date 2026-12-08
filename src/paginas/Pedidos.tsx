@@ -373,7 +373,7 @@ export function Pedidos() {
 
   return (
     <div>
-      <Titulo titulo="Pedidos" descricao="Envie os PDFs dos pedidos, confira cliente e produtos e crie os orçamentos no Conta Azul."
+      <Titulo titulo="Pedidos" descricao="Envie os PDFs dos pedidos, confira cliente e produtos e crie os orçamentos no Conta Azul. Cada pedido fica em rascunho até você criar o orçamento."
         acoes={salvo ? <span className="text-xs text-slate-500">{salvo}</span> : undefined} />
 
       {status.data && status.data.configurado && !status.data.conectado && (
