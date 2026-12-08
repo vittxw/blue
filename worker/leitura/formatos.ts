@@ -115,7 +115,7 @@ const FORMATOS = [TOTVS, COOP];
 // O pedido vem em caixas (qtd de caixas × preço da caixa). No Conta Azul os produtos são por unidade (pote):
 // 2 caixas de 4 a R$ 118,20  ->  8 potes a R$ 29,55.  Dá para desligar em Configurações.
 const r2 = (n: number) => Math.round(n * 100) / 100;
-function paraUnidade(pedidos: PedidoLido[], converter: boolean) {
+export function paraUnidade(pedidos: PedidoLido[], converter: boolean) {
   if (!converter) return pedidos;
   for (const p of pedidos) {
     p.totalPdf = r2(p.itens.reduce((s, i) => s + i.quantidade * i.valor, 0));

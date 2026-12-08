@@ -4,7 +4,7 @@
 //  3) se a IA falhar: leitor automático por regras, com aviso
 import { z } from 'zod';
 import type { AvisoLeitura, Configuracao, LeituraArquivo, PedidoAoVivo } from '../../shared/tipos';
-import { lerFormatoConhecido } from './formatos';
+import { lerFormatoConhecido, paraUnidade } from './formatos';
 import { ErroIA, jsonParcial, perguntarComReserva } from './ia';
 import { extrairPorRegras } from './regras';
 import type { PedidoAgrupado, PedidoLido } from './tipos';
@@ -19,14 +19,26 @@ const esquemaIA = z.object({
       descricao: z.string(),
       quantidade: z.coerce.number(),
       valor: z.coerce.number(),
+      unidade: z.coerce.string().nullish(),
+      porEmbalagem: z.coerce.number().nullish(),
     })),
   })),
 });
 
 const INSTRUCOES = `Você extrai pedidos de compra de documentos e responde SOMENTE com um objeto JSON, sem texto antes ou depois.
 Formato exato:
-{"pedidos":[{"numero":"string","data":"AAAA-MM-DD ou vazio","cliente":{"nome":"string","documentos":["CNPJ/CPF só dígitos"]},"itens":[{"codigo":"string ou vazio","descricao":"string","quantidade":0,"valor":0}]}]}
-Regras: um registro por número de pedido (se o mesmo pedido continuar em outra página, junte os itens). Não inclua linhas de total, frete ou impostos como itens. "valor" é o preço UNITÁRIO. "quantidade" e "valor" são números (use ponto decimal: 1.136,50 vira 1136.5). O cliente é quem está comprando (não o fornecedor/emitente, se houver os dois).`;
+{"pedidos":[{"numero":"string","data":"AAAA-MM-DD ou vazio","cliente":{"nome":"string","documentos":["CNPJ/CPF só dígitos"]},"itens":[{"codigo":"string ou vazio","descricao":"string","quantidade":0,"valor":0,"unidade":"CX","porEmbalagem":4}]}]}
+Regras: um registro por número de pedido (se o mesmo pedido continuar em outra página, junte os itens). Não inclua linhas de total, frete ou impostos como itens. "valor" é o preço UNITÁRIO. "quantidade" e "valor" são números (use ponto decimal: 1.136,50 vira 1136.5). O cliente é quem está comprando (não o fornecedor/emitente, se houver os dois).
+"quantidade" e "valor" exatamente como estão no PDF: se o pedido é em caixas, a quantidade é de caixas e o valor é o preço da caixa (não converta).
+"unidade" é a unidade da linha como escrita no PDF (CX, UN, FD, DP, PCT, KG...). "porEmbalagem" é quantas unidades vêm em cada caixa/embalagem quando o PDF disser (ex.: "CX 4", "CX C/12", "CX com 6", "6X1,5L" = 6); se o PDF não disser, use null. Nunca invente esse número.`;
+
+// Quantos por caixa, só quando faz sentido: unidade de embalagem (caixa, fardo, display...) e número inteiro razoável.
+// "UN", "KG" ou número estranho = não converte (melhor deixar como veio do que multiplicar errado).
+const EMBALAGENS = /^(CX|CAIXA|FD|FARDO|PCT|PACOTE|PC|DP|DISPLAY|CJ|CONJUNTO|BD|BANDEJA|SC|SACO|EMB|EMBALAGEM)\b/;
+export function embalagemValida(unidade: string, porEmbalagem: number | null | undefined) {
+  const n = Number(porEmbalagem);
+  return EMBALAGENS.test(unidade) && Number.isInteger(n) && n > 1 && n <= 500 ? n : 1;
+}
 
 // Pedido para mostrar na tela enquanto lê. Aceita qualquer coisa (resposta da IA pela metade) sem quebrar.
 export function paraAoVivo(pedidos: unknown): PedidoAoVivo[] {
@@ -71,9 +83,18 @@ export async function extrairPedidos(env: Env, cfg: Configuracao, a: LeituraArqu
       numero: p.numero ? String(p.numero).trim() : null,
       data: /^\d{4}-\d{2}-\d{2}$/.test(p.data || '') ? p.data! : null,
       cliente: { nome: p.cliente?.nome || '', documentos: (p.cliente?.documentos || []).map((d) => String(d).replace(/\D/g, '')).filter(Boolean) },
-      itens: p.itens.map((i) => ({ codigo: String(i.codigo || '').trim(), descricao: i.descricao || '', quantidade: Number(i.quantidade) || 0, valor: Number(i.valor) || 0 })),
+      itens: p.itens.map((i) => {
+        const unidade = String(i.unidade || '').trim().toUpperCase().slice(0, 20);
+        const fator = embalagemValida(unidade, i.porEmbalagem);
+        return {
+          codigo: String(i.codigo || '').trim(), descricao: i.descricao || '', quantidade: Number(i.quantidade) || 0, valor: Number(i.valor) || 0,
+          ...(unidade ? { embalagem: `${unidade}${fator > 1 ? ` ${fator}` : ''}`, fator } : {}),
+        };
+      }),
       arquivo: a.nome,
     }));
+    // mesma conversão dos modelos conhecidos: caixas -> potes (se ligada nas Configurações)
+    paraUnidade(pedidos, cfg.converterParaUnidade);
     const reservas = r.tentativas.length ? ` (${r.tentativas.length} modelo(s) antes falharam)` : '';
     return { metodo: `IA: ${r.modelo}${reservas}`, pedidos };
   } catch (e) {

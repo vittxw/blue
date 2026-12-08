@@ -228,3 +228,51 @@ describe('tela da leitura ao vivo (estado)', async () => {
     expect(pos).toEqual([[0, 0], [0, 1], [0, 2], null]);
   });
 });
+
+describe('caixas em potes também na leitura por IA', async () => {
+  const { CONFIG_PADRAO } = await import('../shared/tipos');
+  const { embalagemValida, extrairPedidos } = await import('../worker/leitura/pedidos');
+  const env = { NVIDIA_API_KEY: 'teste' } as Env;
+  const linhas = ['PEDIDO Nº 900', '1234 SORVETE CREME 1,5L  CX C/4  2  118,20  236,40', '5678 PICOLE LIMAO  UN  10  3,50  35,00', '9012 ACAI 2L  CX  1  150,00  150,00', 'Total 421,40'];
+  const respostaIA = { pedidos: [{ numero: '900', cliente: { nome: 'X', documentos: [] }, itens: [
+    { codigo: '1234', descricao: 'SORVETE CREME 1,5L', quantidade: 2, valor: 118.2, unidade: 'CX', porEmbalagem: 4 },
+    { codigo: '5678', descricao: 'PICOLE LIMAO', quantidade: 10, valor: 3.5, unidade: 'UN', porEmbalagem: 12 }, // UN: não converte
+    { codigo: '9012', descricao: 'ACAI 2L', quantidade: 1, valor: 150, unidade: 'cx', porEmbalagem: null }, // o PDF não diz quantos: não inventa
+  ] }] };
+  afterEach(() => vi.unstubAllGlobals());
+  const ler = async (converter: boolean) => {
+    vi.stubGlobal('fetch', async () => new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: JSON.stringify(respostaIA) }, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`, { headers: { 'Content-Type': 'text/event-stream' } }));
+    return extrairPedidos(env, { ...CONFIG_PADRAO, modelosTexto: ['m'], converterParaUnidade: converter }, { nome: 'a.pdf', linhas, imagens: [] });
+  };
+
+  it('converte só a caixa com quantidade conhecida, igual aos modelos conhecidos', async () => {
+    const r = await ler(true);
+    const [sorvete, picole, acai] = r.pedidos[0].itens;
+    expect(sorvete).toMatchObject({ quantidade: 8, valor: 29.55, caixas: 2, precoCaixa: 118.2, embalagem: 'CX 4' });
+    expect(picole).toMatchObject({ quantidade: 10, valor: 3.5, embalagem: 'UN' });
+    expect(picole.caixas).toBeUndefined();
+    expect(acai).toMatchObject({ quantidade: 1, valor: 150, embalagem: 'CX' });
+    expect(r.pedidos[0].totalPdf).toBe(421.4);
+    // a conferência continua batendo (usa a caixa) e sem avisos falsos
+    const [conf] = conferir(r.pedidos, { nome: 'a.pdf', linhas, imagens: [] }).values();
+    expect(conf).toEqual({ totalDeclarado: 421.4, notas: [] });
+    expect(r.pedidos[0].itens.filter((i) => i.alerta)).toEqual([]);
+  });
+
+  it('com a conversão desligada nas Configurações, fica como no PDF', async () => {
+    const r = await ler(false);
+    expect(r.pedidos[0].itens[0]).toMatchObject({ quantidade: 2, valor: 118.2, embalagem: 'CX 4' });
+    expect(r.pedidos[0].itens[0].caixas).toBeUndefined();
+  });
+
+  it('quantos por caixa só vale para embalagem e número razoável', () => {
+    expect(embalagemValida('CX', 12)).toBe(12);
+    expect(embalagemValida('FARDO', 6)).toBe(6);
+    expect(embalagemValida('UN', 12)).toBe(1);
+    expect(embalagemValida('KG', 5)).toBe(1);
+    expect(embalagemValida('CX', 2.5)).toBe(1);
+    expect(embalagemValida('CX', 9999)).toBe(1);
+    expect(embalagemValida('CX', null)).toBe(1);
+    expect(embalagemValida('CXA', 4)).toBe(1); // não é "CX" sozinho
+  });
+});
