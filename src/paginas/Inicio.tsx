@@ -1,7 +1,7 @@
 // Painel inicial: a tela principal do site antigo (marca, conexão, tipo de leitura, enviar PDFs, resumo dos pedidos)
 // com o que faltava nele: o que precisa de atenção, números de orçamentos, gráfico por dia e o último estoque.
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, Boxes, CheckCircle2, FileText, Plug } from 'lucide-react';
+import { AlertTriangle, ArrowRight, BarChart3, Boxes, CalendarCheck, CalendarDays, CheckCircle2, FileText, Plug, Receipt, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { completo, marcados, pendencias, pronto } from '../../shared/regras';
@@ -46,11 +46,11 @@ export function Inicio() {
   return (
     <div className="space-y-4">
       {/* cabeçalho do site antigo: marcas, título e selos de conexão / leitura */}
-      <section className="superficie flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl p-4 sm:p-5">
+      <section className="superficie realce flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl p-4 sm:p-5">
         <div className="flex items-center gap-4">
-          <img src="/marcas/logo-congelart-clara.png" alt="Congelart Alimentos" className="h-11 w-auto" />
-          <span className="h-9 w-px bg-white/10" />
-          <img src="/marcas/logo-romeiro-clara.png" alt="Romeiro Soluções Empresariais" className="h-9 w-auto" />
+          <img src="/marcas/logo-congelart.png" alt="Congelart Alimentos" className="h-11 w-auto" />
+          <span className="h-9 w-px bg-tinta/10" />
+          <img src="/marcas/logo-romeiro.png" alt="Romeiro Soluções Empresariais" className="h-9 w-auto" />
         </div>
         <div className="min-w-[220px] flex-1">
           <h1 className="text-xl font-medium text-tinta">Início <span className="font-normal text-slate-500">· Congelart → Conta Azul</span></h1>
@@ -68,9 +68,6 @@ export function Inicio() {
         </div>
       </section>
 
-      {ca && !ca.configurado && (
-        <Aviso tipo="erro">Falta configurar o acesso ao Conta Azul: cole o Client ID e o Client Secret em <Link to="/configuracoes" className="font-medium underline">Configurações → Chaves de acesso</Link>.</Aviso>
-      )}
       {ca?.erro && <Aviso tipo="alerta">O Conta Azul pediu para conectar de novo: {ca.erro} <Link to="/conta-azul" className="font-medium underline">Ver conexão</Link></Aviso>}
 
       {/* enviar arquivos direto daqui, como no site antigo */}
@@ -84,8 +81,8 @@ export function Inicio() {
         <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
           {pedidos.isLoading ? <div className="flex flex-wrap gap-5">{[0, 1, 2, 3, 4].map((k) => <Esqueleto key={k} className="h-4 w-28" />)}</div> : <div className="surge flex flex-wrap gap-x-5 gap-y-2 text-sm">
             <Contagem n={lista.length} rotulo="pedido(s) na tela" />
-            <Contagem n={prontos.length} rotulo="pronto(s)" cor="text-emerald-300" />
-            <Contagem n={comPend.length} rotulo="com pendência" cor={comPend.length ? 'text-amber-300' : undefined} />
+            <Contagem n={prontos.length} rotulo="pronto(s)" cor="text-emerald-700" />
+            <Contagem n={comPend.length} rotulo="com pendência" cor={comPend.length ? 'text-amber-700' : undefined} />
             <Contagem n={parciais.length} rotulo="enviado(s) em parte" />
             <Contagem n={enviados.length} rotulo="enviado(s) por completo" />
           </div>}
@@ -96,41 +93,41 @@ export function Inicio() {
 
         {pedidos.error && <Aviso tipo="erro" className="mt-3">{mensagem(pedidos.error)}</Aviso>}
         {!!atencao.length && (
-          <div className="mt-4 border-t border-white/10 pt-3">
-            <h2 className="mb-1 flex items-center gap-2 text-sm font-medium text-tinta"><AlertTriangle className="size-4 text-amber-300" /> Precisa de atenção</h2>
-            <ul className="cascata divide-y divide-white/[0.06]">
+          <div className="mt-4 border-t border-tinta/10 pt-3">
+            <h2 className="mb-1 flex items-center gap-2 text-sm font-medium text-tinta"><AlertTriangle className="size-4 text-amber-700" /> Precisa de atenção</h2>
+            <ul className="cascata divide-y divide-tinta/[0.06]">
               {atencao.slice(0, 6).map((x) => <LinhaAtencao key={x.id} p={x} />)}
             </ul>
             {atencao.length > 6 && <Link to="/pedidos" className="mt-1 inline-block text-xs text-gelo hover:underline">e mais {atencao.length - 6} em Pedidos</Link>}
           </div>
         )}
         {!atencao.length && lista.length > 0 && !pedidos.error && (
-          <p className="mt-3 flex items-center gap-2 text-sm text-slate-600"><CheckCircle2 className="size-4 text-emerald-300" /> Nenhum pedido com pendência</p>
+          <p className="mt-3 flex items-center gap-2 text-sm text-slate-600"><CheckCircle2 className="size-4 text-emerald-700" /> Nenhum pedido com pendência</p>
         )}
       </Cartao>
 
       {/* números de orçamentos */}
       <div className="grid grid-cols-3 gap-2 sm:gap-4">
-        <Numero titulo="Orçamentos hoje" n={p?.hoje.n} total={p?.hoje.total} />
-        <Numero titulo="Últimos 7 dias" n={p?.semana.n} total={p?.semana.total} />
-        <Numero titulo="Últimos 30 dias" n={p?.mes.n} total={p?.mes.total} />
+        <Numero titulo="Orçamentos hoje" icone={CalendarCheck} n={p?.hoje.n} total={p?.hoje.total} />
+        <Numero titulo="Últimos 7 dias" icone={CalendarDays} n={p?.semana.n} total={p?.semana.total} />
+        <Numero titulo="Últimos 30 dias" icone={TrendingUp} n={p?.mes.n} total={p?.mes.total} />
       </div>
       {painel.error && <Aviso tipo="erro">{mensagem(painel.error)}</Aviso>}
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Cartao>
-          <h2 className="text-sm font-medium text-tinta">Orçamentos por dia <span className="font-normal text-slate-500">· últimos 14 dias</span></h2>
+          <h2 className="flex items-center gap-2 text-sm font-medium text-tinta"><Chip icone={BarChart3} />Orçamentos por dia <span className="font-normal text-slate-500">· últimos 14 dias</span></h2>
           {p ? <GraficoDias porDia={p.porDia} /> : <Esqueleto className="mt-3 h-44 w-full" />}
         </Cartao>
 
         <div className="grid gap-4">
           <Cartao>
-            <div className="flex items-baseline justify-between">
-              <h2 className="text-sm font-medium text-tinta">Últimos orçamentos</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-sm font-medium text-tinta"><Chip icone={Receipt} />Últimos orçamentos</h2>
               <Link to="/historico" className="text-xs font-medium text-gelo hover:underline">Ver histórico</Link>
             </div>
             {!p ? <EsqueletoLinhas n={4} className="mt-3" /> : !p.ultimos.length ? <p className="mt-3 text-sm text-slate-600">Nenhum orçamento enviado ainda</p> : (
-              <ul className="cascata mt-2 divide-y divide-white/[0.06]">
+              <ul className="cascata mt-2 divide-y divide-tinta/[0.06]">
                 {p.ultimos.map((u, k) => (
                   <li key={k} className="py-2 text-sm">
                     <div className="flex items-baseline gap-3">
@@ -146,12 +143,12 @@ export function Inicio() {
           </Cartao>
 
           <Cartao>
-            <div className="flex items-baseline justify-between">
-              <h2 className="flex items-center gap-2 text-sm font-medium text-tinta"><Boxes className="size-4 text-slate-500" /> Estoque</h2>
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-sm font-medium text-tinta"><Chip icone={Boxes} /> Estoque</h2>
               <Link to="/estoque" className="text-xs font-medium text-gelo hover:underline">Abrir estoque</Link>
             </div>
             {conferencia.data?.relatorio && (
-              <p className="mt-2 text-sm text-amber-200">Há um relatório em conferência com {plural(conferencia.data.relatorio.itens.length, 'item', 'itens')}. <Link to="/estoque" className="underline">Continuar</Link></p>
+              <p className="mt-2 text-sm text-amber-700">Há um relatório em conferência com {plural(conferencia.data.relatorio.itens.length, 'item', 'itens')}. <Link to="/estoque" className="underline">Continuar</Link></p>
             )}
             {estoque.isLoading ? <EsqueletoLinhas n={2} className="mt-3" /> : !ultimoEstoque ? (
               <p className="mt-2 text-sm text-slate-600">Nenhuma atualização de estoque feita ainda</p>
@@ -174,9 +171,9 @@ export function Inicio() {
 }
 
 function Selo({ cor, children, title }: { cor: 'ok' | 'ruim' | 'atencao' | 'neutro'; children: ReactNode; title?: string }) {
-  const ponto = { ok: 'bg-emerald-400', ruim: 'bg-red-400', atencao: 'bg-amber-300', neutro: 'bg-white/40' }[cor];
+  const ponto = { ok: 'bg-emerald-400', ruim: 'bg-red-400', atencao: 'bg-amber-300', neutro: 'bg-marca-500' }[cor];
   return (
-    <span title={title} className="inline-flex h-7 items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.07] px-2.5 text-xs font-medium text-slate-700">
+    <span title={title} className={cx('inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium', cor === 'neutro' ? 'border-marca-500/20 bg-marca-500/[0.07] text-gelo' : 'border-tinta/15 bg-white text-slate-700')}>
       <span className={cx('size-1.5 rounded-full', ponto)} />{children}
     </span>
   );
@@ -192,8 +189,8 @@ function LinhaAtencao({ p }: { p: PedidoRegistro }) {
   const texto = p.dados.erroEnvio || pend[0];
   return (
     <li>
-      <Link to={`/pedidos#p-${p.id}`} className="group flex items-start gap-3 rounded-lg px-1 py-2 hover:bg-white/[0.05]">
-        <FileText className={cx('mt-0.5 size-4 shrink-0', p.dados.erroEnvio ? 'text-red-300' : 'text-amber-300')} />
+      <Link to={`/pedidos#p-${p.id}`} className="group flex items-start gap-3 rounded-lg px-1 py-2 hover:bg-tinta/[0.05]">
+        <FileText className={cx('mt-0.5 size-4 shrink-0', p.dados.erroEnvio ? 'text-red-700' : 'text-amber-700')} />
         <span className="min-w-0 flex-1">
           <span className="block text-sm text-tinta"><b className="font-medium">Pedido <span className="font-mono">{p.dados.numero || 'sem nº'}</span></b> <span className="text-slate-600">· {cliente}</span></span>
           <span className="block truncate text-xs text-slate-500">{p.dados.erroEnvio ? 'Não enviou: ' : ''}{texto}{!p.dados.erroEnvio && pend.length > 1 ? ` (+${pend.length - 1})` : ''}</span>
@@ -204,10 +201,20 @@ function LinhaAtencao({ p }: { p: PedidoRegistro }) {
   );
 }
 
-function Numero({ titulo, n, total }: { titulo: string; n?: number; total?: number }) {
+// ícone pequeno num quadradinho azul, ao lado dos títulos
+function Chip({ icone: Icone }: { icone: LucideIcon }) {
+  return <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-marca-500/10 text-gelo ring-1 ring-marca-500/15"><Icone className="size-4" strokeWidth={1.75} /></span>;
+}
+
+function Numero({ titulo, icone: Icone, n, total }: { titulo: string; icone: LucideIcon; n?: number; total?: number }) {
   return (
-    <div className="superficie min-w-0 rounded-xl p-3 sm:p-5">
-      <p className="truncate text-xs text-slate-500">{titulo}</p>
+    <div className="group superficie realce min-w-0 rounded-xl p-3 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-marca-500/30 hover:shadow-[0_10px_24px_-10px_rgb(47_107_255/0.35)] sm:p-5">
+      <div className="flex items-center justify-between gap-2">
+        <p className="truncate text-xs font-medium text-slate-600">{titulo}</p>
+        <span className="hidden size-8 shrink-0 place-items-center rounded-lg bg-marca-500 text-white shadow-[0_4px_10px_-2px_rgb(47_107_255/0.5)] sm:grid">
+          <Icone data-anima="pula" className="icone-vivo size-4" strokeWidth={2} />
+        </span>
+      </div>
       {n == null ? <><Esqueleto className="mt-3 h-7 w-12" /><Esqueleto className="mt-2 h-2.5 w-20" /></> : <>
         <p className="surge mt-2 text-2xl font-medium text-tinta tabular-nums sm:text-3xl">{n}</p>
         <p className="mt-1 truncate text-xs text-slate-600 tabular-nums">{total != null ? brl(total) : ' '}</p>
@@ -234,7 +241,7 @@ function GraficoDias({ porDia }: { porDia: Painel['porDia'] }) {
       </p>
       <div className="relative mt-2 h-40" onMouseLeave={() => setFoco(null)}>
         <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
-          {[0, 1, 2].map((k) => <span key={k} className="border-t border-white/[0.06]" />)}
+          {[0, 1, 2].map((k) => <span key={k} className="border-t border-tinta/[0.06]" />)}
         </div>
         <span className="absolute -top-1 right-0 font-mono text-[11px] text-slate-500 tabular-nums">{max}</span>
         <div className="absolute inset-0 flex items-end gap-[2px]">
@@ -242,7 +249,7 @@ function GraficoDias({ porDia }: { porDia: Painel['porDia'] }) {
             <button key={d.dia} type="button" aria-label={`${dataBR(d.dia)}: ${d.n} orçamento(s), ${brl(d.total)}`}
               onMouseEnter={() => setFoco(k)} onFocus={() => setFoco(k)} onBlur={() => setFoco(null)}
               className="flex h-full flex-1 items-end outline-none">
-              <span className={cx('barra-cresce w-full rounded-t-[4px] transition-colors', !d.n ? 'bg-white/10' : k === dias.length - 1 ? 'bg-marca-500' : foco === k ? 'bg-white/55' : 'bg-white/25')}
+              <span className={cx('barra-cresce w-full rounded-t-[4px] transition-colors', !d.n ? 'bg-tinta/10' : k === dias.length - 1 ? 'listrado bg-marca-500' : foco === k ? 'bg-marca-500/70' : 'bg-marca-500/30')}
                 style={{ height: d.n ? `${Math.max(4, (d.n / max) * 100)}%` : '2px', animationDelay: `${k * 25}ms` }} />
             </button>
           ))}

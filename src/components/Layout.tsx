@@ -1,4 +1,4 @@
-// Estrutura das telas internas: fundo animado + navegação à esquerda.
+// Estrutura das telas internas: navegação à esquerda e o conteúdo.
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Activity, Boxes, ChevronsUpDown, FileText, History, House, KeyRound, LogOut, Menu, Plug, Search, Settings, ShieldPlus, UserRound, Users, X,
@@ -7,7 +7,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import { completo, pendencias } from '../../shared/regras';
-import { Aurora } from '../designs/aurora';
+import { DotRipple } from '../designs/dot-ripple';
 import { StatusIsland } from '../designs/status-island';
 import { avisar, foiMeu, limparAvisos, marcarLidos, useIlha } from '../lib/ilha';
 import { ErrorCard } from '../designs/error-pages';
@@ -15,22 +15,25 @@ import { api, ErroApi, mensagem } from '../lib/api';
 import { useEu, usePedidos, useStatusCA } from '../lib/consultas';
 import { cx, Esqueleto, EsqueletoCartoes, EsqueletoLinhas } from './ui';
 
-type Item = { para: string; rotulo: string; icone: LucideIcon; admin?: boolean };
+// anima: o jeito que o ícone se mexe no hover (estilos .icone-vivo em src/index.css)
+type Anima = 'pula' | 'folheia' | 'volta' | 'empilha' | 'balanca' | 'acena' | 'gira' | 'traca';
+type Item = { para: string; rotulo: string; icone: LucideIcon; anima?: Anima; admin?: boolean };
 const OPERACAO: Item[] = [
-  { para: '/', rotulo: 'Início', icone: House },
-  { para: '/pedidos', rotulo: 'Pedidos', icone: FileText },
-  { para: '/historico', rotulo: 'Histórico', icone: History },
-  { para: '/estoque', rotulo: 'Estoque', icone: Boxes },
+  { para: '/', rotulo: 'Início', icone: House, anima: 'pula' },
+  { para: '/pedidos', rotulo: 'Pedidos', icone: FileText, anima: 'folheia' },
+  { para: '/historico', rotulo: 'Histórico', icone: History, anima: 'volta' },
+  { para: '/estoque', rotulo: 'Estoque', icone: Boxes, anima: 'empilha' },
 ];
 const ADMINISTRACAO: Item[] = [
-  { para: '/conta-azul', rotulo: 'Conta Azul', icone: Plug },
-  { para: '/usuarios', rotulo: 'Usuários', icone: Users, admin: true },
-  { para: '/configuracoes', rotulo: 'Configurações', icone: Settings },
-  { para: '/atividade', rotulo: 'Atividade', icone: Activity, admin: true },
+  { para: '/conta-azul', rotulo: 'Conta Azul', icone: Plug, anima: 'balanca' },
+  { para: '/usuarios', rotulo: 'Usuários', icone: Users, anima: 'acena', admin: true },
+  { para: '/configuracoes', rotulo: 'Configurações', icone: Settings, anima: 'gira' },
+  { para: '/atividade', rotulo: 'Atividade', icone: Activity, anima: 'traca', admin: true },
 ];
 
-export function FundoOnda() {
-  return <div className="fundo-onda"><Aurora /></div>;
+// fundo do sistema todo: pontos azuis em ondas, bem suaves atrás dos cartões
+export function FundoPontos() {
+  return <div className="fundo-pontos" aria-hidden><DotRipple /></div>;
 }
 
 export function Layout() {
@@ -41,7 +44,7 @@ export function Layout() {
 
   if (eu.error && !(eu.error instanceof ErroApi && eu.error.status === 401)) {
     return (
-      <><FundoOnda />
+      <><FundoPontos />
         <div className="relative z-10 flex min-h-screen items-center justify-center p-4">
           <ErrorCard code={eu.error instanceof ErroApi && eu.error.status ? String(eu.error.status) : '500'} title="O servidor não respondeu" text={mensagem(eu.error)}
             actions={[{ label: 'Tentar de novo', href: '#', onClick: () => location.reload() }]} />
@@ -51,9 +54,9 @@ export function Layout() {
   }
   if (!eu.data) return (
     // estrutura do site em skeleton enquanto descobre quem está entrando
-    <><FundoOnda />
+    <><FundoPontos />
       <div role="status" aria-label="Abrindo o sistema…" className="relative z-10 min-h-screen lg:pl-[264px]">
-        <div className="fixed inset-y-0 left-0 hidden w-[264px] flex-col gap-3 border-r border-white/[0.06] bg-[var(--lateral)] p-4 lg:flex">
+        <div className="fixed inset-y-0 left-0 hidden w-[264px] flex-col gap-3 bg-[var(--lateral)] p-4 lg:flex">
           <Esqueleto className="h-10 w-40" />
           <Esqueleto className="mt-4 h-2.5 w-16 opacity-60" />
           {[0, 1, 2, 3].map((k) => <Esqueleto key={k} className="h-8 w-full" />)}
@@ -71,15 +74,15 @@ export function Layout() {
   );
   return (
     <>
-      <FundoOnda />
+      <FundoPontos />
       <div className="relative z-10 min-h-screen lg:pl-[264px]">
         {/* topo no celular */}
-        <div className="sticky top-0 z-30 flex items-center gap-3 h-14 border-b border-white/[0.08] bg-[#050505]/85 px-4 backdrop-blur lg:hidden">
-          <button type="button" aria-label="Abrir menu" onClick={() => setMenuAberto(true)} className="rounded-lg p-2 text-tinta hover:bg-white/[0.08]"><Menu className="size-5" /></button>
-          <img src="/marcas/logo-congelart-clara.png" alt="" className="h-7 w-auto" />
+        <div className="sticky top-0 z-30 flex items-center gap-3 h-14 border-b border-tinta/[0.08] bg-[#f4f4f5]/85 px-4 backdrop-blur lg:hidden">
+          <button type="button" aria-label="Abrir menu" onClick={() => setMenuAberto(true)} className="rounded-lg p-2 text-tinta hover:bg-tinta/[0.08]"><Menu className="size-5" /></button>
+          <img src="/marcas/logo-congelart.png" alt="" className="h-7 w-auto" />
           <span className="truncate text-sm font-medium text-tinta">Pedidos · Conta Azul</span>
         </div>
-        {menuAberto && <div className="fixed inset-0 z-40 bg-black/60 lg:hidden" onClick={() => setMenuAberto(false)} />}
+        {menuAberto && <div className="fixed inset-0 z-40 bg-black/30 lg:hidden" onClick={() => setMenuAberto(false)} />}
         <aside className={cx('fixed inset-y-0 left-0 z-50 w-[264px] max-w-[85vw] transition-transform duration-300 ease-[var(--ease-padrao)] lg:translate-x-0', menuAberto ? 'translate-x-0' : '-translate-x-full')}>
           <Navegacao fechar={() => setMenuAberto(false)} />
         </aside>
@@ -88,7 +91,7 @@ export function Layout() {
           {/* cada página entra com um deslize curto */}
           <div key={local.pathname} className="pagina-entra"><Outlet /></div>
         </main>
-        <footer className="px-4 pb-6 text-center text-xs text-slate-500">Romeiro Soluções Empresariais · <i>Visão segura dos seus negócios!</i></footer>
+        <footer className="px-4 pb-6 text-center text-xs text-slate-500">Romeiro Soluções Empresariais</footer>
       </div>
     </>
   );
@@ -165,36 +168,36 @@ function IlhaStatus() {
     <div ref={ref} className={cx('fixed left-1/2 top-16 z-30 flex -translate-x-1/2 flex-col items-center lg:left-[calc(50%+132px)] lg:top-3',
       ilha.estado === 'rest' && !naoLidos && !aberta && 'max-lg:hidden')}>
       <StatusIsland state={ilha.estado} time={ilha.tempo} tone={ilha.tom} aria-expanded={aberta} aria-label="Avisos" onClick={() => setAberta((v) => !v)}
-        rest={<><span className={cx('size-2 rounded-full', !status.data ? 'bg-white/40' : ok ? 'bg-emerald-400' : 'bg-red-400')} />{conexao}
+        rest={<><span className={cx('size-2 rounded-full', !status.data ? 'bg-tinta/40' : ok ? 'bg-emerald-400' : 'bg-red-400')} />{conexao}
           <small>{naoLidos ? (naoLidos === 1 ? '1 aviso novo' : `${naoLidos} avisos novos`) : abertos === 1 ? '1 pedido aberto' : `${abertos} pedidos abertos`}</small></>}
         busy={ilha.estado === 'busy' ? ilha.texto : ''} done={ilha.estado === 'done' ? ilha.texto : ''} />
 
       <div className="ilha-painel" data-aberta={aberta ? '' : undefined} aria-hidden={!aberta}>
         <div className="grid grid-cols-3 gap-1.5 p-3 pb-2">
           <button type="button" tabIndex={aberta ? 0 : -1} onClick={() => ir('/conta-azul')} className="ilha-numero">
-            <b className={ok ? 'text-emerald-300' : 'text-red-300'}>{!status.data ? '…' : ok ? 'ligado' : 'desligado'}</b><span>Conta Azul</span>
+            <b className={ok ? 'text-emerald-700' : 'text-red-700'}>{!status.data ? '…' : ok ? 'ligado' : 'desligado'}</b><span>Conta Azul</span>
           </button>
           <button type="button" tabIndex={aberta ? 0 : -1} onClick={() => ir('/pedidos')} className="ilha-numero"><b>{abertos}</b><span>abertos</span></button>
-          <button type="button" tabIndex={aberta ? 0 : -1} onClick={() => ir('/pedidos')} className="ilha-numero"><b className={comPendencia ? 'text-amber-300' : ''}>{comPendencia}</b><span>com pendência</span></button>
+          <button type="button" tabIndex={aberta ? 0 : -1} onClick={() => ir('/pedidos')} className="ilha-numero"><b className={comPendencia ? 'text-amber-700' : ''}>{comPendencia}</b><span>com pendência</span></button>
         </div>
         <div className="max-h-[min(55vh,360px)] overflow-y-auto px-1.5">
-          {!ilha.avisos.length && <p className="px-3 py-6 text-center text-[13px] text-white/50">Nenhum aviso por enquanto. Pedidos novos, orçamentos criados e problemas com o Conta Azul aparecem aqui.</p>}
+          {!ilha.avisos.length && <p className="px-3 py-6 text-center text-[13px] text-slate-600">Nenhum aviso por enquanto. Pedidos novos, orçamentos criados e problemas com o Conta Azul aparecem aqui.</p>}
           {ilha.avisos.map((a) => (
-            <button key={a.id} type="button" tabIndex={aberta ? 0 : -1} onClick={() => ir(a.para)} className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-white/[0.06]">
+            <button key={a.id} type="button" tabIndex={aberta ? 0 : -1} onClick={() => ir(a.para)} className="flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-tinta/[0.06]">
               <span className={cx('mt-1.5 size-2 shrink-0 rounded-full', a.tom === 'ok' ? 'bg-emerald-400' : a.tom === 'erro' ? 'bg-red-400' : 'bg-gelo')} />
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-medium text-white">{a.texto}</span>
-                {a.detalhe && <span className="block truncate text-xs text-white/55">{a.detalhe}</span>}
+                <span className="block text-[13px] font-medium text-tinta">{a.texto}</span>
+                {a.detalhe && <span className="block truncate text-xs text-slate-600">{a.detalhe}</span>}
               </span>
-              <span className="mt-0.5 shrink-0 text-[11px] text-white/40">{haQuanto(a.em)}</span>
+              <span className="mt-0.5 shrink-0 text-[11px] text-slate-600">{haQuanto(a.em)}</span>
             </button>
           ))}
         </div>
-        <div className="flex items-center justify-between gap-2 border-t border-white/10 px-3 py-2 text-xs">
+        <div className="flex items-center justify-between gap-2 border-t border-tinta/10 px-3 py-2 text-xs">
           {permissao === 'default'
-            ? <button type="button" tabIndex={aberta ? 0 : -1} onClick={pedirPermissao} className="text-gelo hover:text-white">Avisar também no computador</button>
-            : <span className="text-white/40">{permissao === 'granted' ? 'Avisos no computador ligados' : 'Avisos no computador bloqueados no navegador'}</span>}
-          {!!ilha.avisos.length && <button type="button" tabIndex={aberta ? 0 : -1} onClick={limparAvisos} className="text-white/55 hover:text-white">Limpar</button>}
+            ? <button type="button" tabIndex={aberta ? 0 : -1} onClick={pedirPermissao} className="text-gelo hover:text-tinta">Avisar também no computador</button>
+            : <span className="text-slate-600">{permissao === 'granted' ? 'Avisos no computador ligados' : 'Avisos no computador bloqueados no navegador'}</span>}
+          {!!ilha.avisos.length && <button type="button" tabIndex={aberta ? 0 : -1} onClick={limparAvisos} className="text-slate-600 hover:text-tinta">Limpar</button>}
         </div>
       </div>
     </div>
@@ -217,14 +220,14 @@ function Navegacao({ fechar }: { fechar: () => void }) {
   const comPendencia = (pedidos.data || []).filter((p) => !completo(p.dados) && pendencias(p.dados).length).length;
   const abertos = (pedidos.data || []).filter((p) => !completo(p.dados)).length;
   const selo: Record<string, ReactNode> = {
-    '/pedidos': abertos ? <span key={abertos} title={`${abertos} pedido(s) em aberto · ${comPendencia} com pendência`} className={cx('salta ml-auto rounded px-1.5 font-mono text-[11px] font-medium tabular-nums', comPendencia ? 'bg-sol text-black' : 'bg-white/10 text-slate-700')}>{abertos}</span> : null,
+    '/pedidos': abertos ? <span key={abertos} title={`${abertos} pedido(s) em aberto · ${comPendencia} com pendência`} className={cx('salta ml-auto rounded px-1.5 font-mono text-[11px] font-medium tabular-nums', comPendencia ? 'bg-sol text-black' : 'bg-marca-500/10 text-gelo')}>{abertos}</span> : null,
   };
 
   return (
-    <nav className="flex h-full flex-col overflow-y-auto border-r border-white/[0.08] bg-[var(--lateral)] p-3 max-lg:bg-[#0a0a0a]">
+    <nav className="flex h-full flex-col overflow-y-auto bg-[var(--lateral)] p-3 max-lg:border-r max-lg:border-tinta/[0.08]">
       <div className="flex items-center gap-1">
         <MenuMarca />
-        <button type="button" onClick={fechar} aria-label="Fechar menu" className="rounded-lg p-2 text-slate-500 hover:bg-white/[0.08] lg:hidden"><X className="size-4" /></button>
+        <button type="button" onClick={fechar} aria-label="Fechar menu" className="rounded-lg p-2 text-slate-500 hover:bg-tinta/[0.08] lg:hidden"><X className="size-4" /></button>
       </div>
       <BuscaRapida />
 
@@ -236,26 +239,26 @@ function Navegacao({ fechar }: { fechar: () => void }) {
       </Secao>
 
       {/* cartão da conexão: neutro enquanto verifica, e "configurar" quando ainda faltam as chaves do aplicativo */}
-      <div className="mt-auto rounded-xl border border-white/[0.08] bg-white/[0.03] p-3">
+      <div className="mt-auto superficie rounded-xl p-3">
         {status.isLoading ? (
           <div role="status" aria-label="Verificando Conta Azul…" className="space-y-2">
-            <div className="flex items-center gap-2"><span className="size-2 rounded-full bg-white/30" /><Esqueleto className="h-3 w-36" /></div>
+            <div className="flex items-center gap-2"><span className="size-2 rounded-full bg-tinta/30" /><Esqueleto className="h-3 w-36" /></div>
             <Esqueleto className="h-2.5 w-full" /><Esqueleto className="h-2.5 w-2/3" />
           </div>
         ) : (
           <div className="surge">
             <div className="flex items-center gap-2 text-[13px] font-medium text-tinta">
-              <span className={cx('size-2 rounded-full', !status.data ? 'bg-white/30' : status.data.conectado ? 'bg-emerald-500' : 'bg-red-500')} />
+              <span className={cx('size-2 rounded-full', !status.data ? 'bg-tinta/30' : status.data.conectado ? 'bg-emerald-500' : 'bg-red-500')} />
               {!status.data ? 'Conta Azul sem resposta' : status.data.conectado ? 'Conta Azul conectado' : 'Conta Azul desconectado'}
             </div>
             <p className="mt-1 text-xs leading-5 text-slate-600">
               {!status.data ? 'Não consegui ver a conexão agora; tento de novo em instantes.'
                 : status.data.conectado ? `Conectado${status.data.conectadoPor ? ` por ${status.data.conectadoPor}` : ''}. Orçamentos e buscas funcionando.`
-                : !status.data.configurado ? (admin ? 'Falta colar as chaves do aplicativo do Conta Azul.' : 'Peça a um administrador para configurar.')
+                : !status.data.configurado ? (admin ? 'Faltam as chaves do aplicativo (na Cloudflare ou em Configurações).' : 'Peça a um administrador para configurar.')
                 : status.data.erro || (admin ? 'Conecte para importar pedidos e criar orçamentos.' : 'Peça a um administrador para conectar.')}
             </p>
             {status.data && !status.data.conectado && admin && (
-              <NavLink to={status.data.configurado ? '/conta-azul' : '/configuracoes'} className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-lg bg-marca-600 text-xs font-medium text-white transition-colors hover:bg-marca-500">
+              <NavLink to={status.data.configurado ? '/conta-azul' : '/configuracoes'} className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-lg botao botao-primario h-8 text-xs">
                 {status.data.configurado ? 'Conectar agora' : 'Configurar as chaves'}
               </NavLink>
             )}
@@ -281,8 +284,8 @@ function Link({ item, selo }: { item: Item; selo?: ReactNode }) {
     <li>
       <NavLink to={item.para} end={item.para === '/'}
         className={({ isActive }) => cx('group flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors',
-          isActive ? 'bg-white/[0.08] font-medium text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.06)]' : 'text-slate-600 hover:bg-white/[0.05] hover:text-tinta')}>
-        <Icone className="size-4 shrink-0 text-slate-500 group-aria-[current=page]:text-gelo" strokeWidth={1.75} />
+          isActive ? 'relative bg-white font-medium text-tinta before:absolute before:inset-y-2 before:-left-3 before:w-[3px] before:rounded-r-full before:bg-marca-500 shadow-[0_1px_2px_rgb(16_24_40/0.06)] ring-1 ring-tinta/[0.07]' : 'text-slate-600 hover:bg-tinta/[0.045] hover:text-tinta')}>
+        <Icone data-anima={item.anima} className="icone-vivo size-4 shrink-0 text-slate-500 transition-colors group-hover:text-tinta group-aria-[current=page]:text-gelo" strokeWidth={1.75} />
         <span>{item.rotulo}</span>
         {selo}
       </NavLink>
@@ -311,29 +314,29 @@ function MenuMarca() {
   return (
     <div ref={ref} className="relative min-w-0 flex-1">
       <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}
-        className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-white/[0.06]">
-        <img src="/marcas/logo-congelart-clara.png" alt="Congelart" className="h-8 w-auto shrink-0" />
-        <span className="min-w-0 flex-1 border-l border-white/10 pl-2.5 leading-tight">
+        className="flex w-full items-center gap-2.5 rounded-lg p-1.5 text-left hover:bg-tinta/[0.06]">
+        <img src="/marcas/logo-congelart.png" alt="Congelart" className="h-8 w-auto shrink-0" />
+        <span className="min-w-0 flex-1 border-l border-tinta/10 pl-2.5 leading-tight">
           <span className="block truncate text-[13px] font-medium text-tinta" title={eu.nome}>{eu.nome}</span>
           <span className="block truncate text-[11px] text-slate-500">{eu.papel === 'admin' ? 'Administrador' : 'Operador'}</span>
         </span>
         <ChevronsUpDown className="size-4 shrink-0 text-slate-400" />
       </button>
       {aberto && (
-        <div className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-white/10 bg-[var(--elevado)] py-1 text-sm shadow-lg shadow-black/40">
-          <div className="border-b border-white/10 px-3 py-2">
+        <div className="absolute inset-x-0 top-full z-50 mt-1 overflow-hidden rounded-xl border border-tinta/10 bg-[var(--elevado)] py-1 text-sm shadow-lg shadow-black/[0.08]">
+          <div className="border-b border-tinta/10 px-3 py-2">
             <p className="truncate font-medium text-tinta">{eu.nome}</p>
             <p className="truncate text-xs text-slate-500">{eu.semLogin ? 'Login desligado (temporário)' : eu.email}</p>
           </div>
-          <button type="button" onClick={() => { setAberto(false); navegar('/minha-conta'); }} className="flex w-full items-center gap-2 px-3 py-2 text-slate-700 hover:bg-white/[0.06]"><UserRound className="size-4" /> Minha conta</button>
+          <button type="button" onClick={() => { setAberto(false); navegar('/minha-conta'); }} className="flex w-full items-center gap-2 px-3 py-2 text-slate-700 hover:bg-tinta/[0.06]"><UserRound className="size-4" /> Minha conta</button>
           {eu.papel === 'admin' && (
-            <button type="button" onClick={() => { setAberto(false); navegar('/usuarios?papel=admin'); }} className="flex w-full items-center gap-2 px-3 py-2 text-slate-700 hover:bg-white/[0.06]"><ShieldPlus className="size-4" /> Criar administrador</button>
+            <button type="button" onClick={() => { setAberto(false); navegar('/usuarios?papel=admin'); }} className="flex w-full items-center gap-2 px-3 py-2 text-slate-700 hover:bg-tinta/[0.06]"><ShieldPlus className="size-4" /> Criar administrador</button>
           )}
           {eu.semLogin ? (
-            <button type="button" onClick={() => { setAberto(false); navegar('/entrar'); }} className="flex w-full items-center gap-2 px-3 py-2 text-slate-700 hover:bg-white/[0.06]"><KeyRound className="size-4" /> Entrar com uma conta</button>
+            <button type="button" onClick={() => { setAberto(false); navegar('/entrar'); }} className="flex w-full items-center gap-2 px-3 py-2 text-slate-700 hover:bg-tinta/[0.06]"><KeyRound className="size-4" /> Entrar com uma conta</button>
           ) : <>
-            <button type="button" onClick={() => { setAberto(false); navegar('/minha-conta#senha'); }} className="flex w-full items-center gap-2 px-3 py-2 text-slate-700 hover:bg-white/[0.06]"><KeyRound className="size-4" /> Trocar senha</button>
-            <button type="button" onClick={sair} className="flex w-full items-center gap-2 px-3 py-2 text-red-300 hover:bg-red-500/15"><LogOut className="size-4" /> Sair</button>
+            <button type="button" onClick={() => { setAberto(false); navegar('/minha-conta#senha'); }} className="flex w-full items-center gap-2 px-3 py-2 text-slate-700 hover:bg-tinta/[0.06]"><KeyRound className="size-4" /> Trocar senha</button>
+            <button type="button" onClick={sair} className="flex w-full items-center gap-2 px-3 py-2 text-red-700 hover:bg-red-500/15"><LogOut className="size-4" /> Sair</button>
           </>}
         </div>
       )}
@@ -387,14 +390,14 @@ function BuscaRapida() {
           if (e.key === 'Enter' && resultados[ativo]) ir(resultados[ativo].para);
           if (e.key === 'Escape') { setQ(''); ref.current?.blur(); }
         }}
-        className="h-9 w-full rounded-lg border border-white/10 bg-white/[0.04] pr-8 pl-8 text-sm text-white outline-none transition-colors placeholder:text-slate-500 focus:border-gelo focus:ring-2 focus:ring-gelo/25 [&::-webkit-search-cancel-button]:hidden" />
-      <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-white/10 bg-white/[0.04] px-1.5 font-mono text-[11px] text-slate-500">/</kbd>
+        className="h-9 w-full rounded-lg border border-tinta/10 bg-white pr-8 pl-8 text-sm text-tinta outline-none transition-colors placeholder:text-slate-500 focus:border-gelo focus:ring-2 focus:ring-gelo/25 [&::-webkit-search-cancel-button]:hidden" />
+      <kbd className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 rounded border border-tinta/10 bg-tinta/[0.03] px-1.5 font-mono text-[11px] text-slate-500">/</kbd>
       {foco && q.trim() && (
-        <div className="absolute inset-x-0 top-full z-50 mt-1 max-h-80 overflow-auto rounded-xl border border-white/10 bg-[var(--elevado)] py-1 text-sm shadow-lg shadow-black/40">
+        <div className="absolute inset-x-0 top-full z-50 mt-1 max-h-80 overflow-auto rounded-xl border border-tinta/10 bg-[var(--elevado)] py-1 text-sm shadow-lg shadow-black/[0.08]">
           {!resultados.length && <p className="px-3 py-2 text-slate-500">Nada encontrado</p>}
           {resultados.map((r, k) => (
             <button key={r.chave} type="button" onMouseDown={(e) => { e.preventDefault(); ir(r.para); }} onMouseEnter={() => setAtivo(k)}
-              className={cx('flex w-full items-baseline gap-2 px-3 py-1.5 text-left', k === ativo && 'bg-white/[0.06]')}>
+              className={cx('flex w-full items-baseline gap-2 px-3 py-1.5 text-left', k === ativo && 'bg-tinta/[0.06]')}>
               <span className="truncate text-tinta">{r.rotulo}</span>
               <span className="ml-auto shrink-0 truncate text-xs text-slate-500">{r.detalhe}</span>
             </button>

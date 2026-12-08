@@ -1,39 +1,41 @@
 @import "tailwindcss";
 
-/* Preto e branco; o azul da Romeiro só nos detalhes e o amarelo (sol) só marca pendência. */
+/* Claro: fundo cinza-gelo, cartões brancos, preto nas ações principais.
+   Azul só onde carrega informação: item ativo, links, foco e gráficos. Amarelo (sol) marca pendência. */
 @theme {
   --font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
-  --color-marca-500: #2f5fc4;
-  --color-marca-600: #234fa8;
-  --color-gelo: #8eabf0; /* azul dos detalhes: links, foco, item ativo */
-  --color-sol: #e5b13a;
-  --color-tinta: #ededed;
+  --color-marca-500: #2f6bff;
+  --color-marca-600: #1f56e0;
+  --color-gelo: #2356d8; /* azul dos detalhes: links, foco, ícone ativo */
+  --color-sol: #e5a50a;
+  --color-tinta: #111318;
   --ease-padrao: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-mola: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* Papéis de texto e linhas. As telas usam slate-*, então eles apontam para a escala de cinza. */
+/* Papéis de texto e linhas. As telas usam slate-*, então eles apontam para esta escala. */
 :root {
-  color-scheme: dark;
-  --fundo: #050505;
-  --lateral: rgb(10 10 10 / 0.82);
-  --cartao: rgb(14 14 14 / 0.82);
-  --elevado: #171717;
-  --linha: rgb(255 255 255 / 0.08);
-  --color-slate-100: rgb(237 237 237 / 0.06);
-  --color-slate-200: rgb(237 237 237 / 0.1);
-  --color-slate-300: rgb(237 237 237 / 0.16);
-  --color-slate-400: #808080;
-  --color-slate-500: #8a8a8a;
-  --color-slate-600: #a3a3a3;
-  --color-slate-700: #cfcfcf;
-  --color-emerald-700: #4cc38a;
-  --color-red-700: #f07a7e;
+  color-scheme: light;
+  --fundo: #f4f4f5;
+  --lateral: #f4f4f5;
+  --cartao: #ffffff;
+  --elevado: #ffffff;
+  --linha: #e6e7ea;
+  --sombra: 0 1px 2px rgb(16 24 40 / 0.05), 0 1px 1px rgb(16 24 40 / 0.03);
+  --sombra-alta: 0 12px 32px -8px rgb(16 24 40 / 0.16), 0 2px 6px rgb(16 24 40 / 0.06);
+  --color-slate-100: #f0f1f3;
+  --color-slate-200: #e6e7ea;
+  --color-slate-300: #d6d8dd;
+  --color-slate-400: #a1a5ad;
+  --color-slate-500: #737781;
+  --color-slate-600: #5b5f69;
+  --color-slate-700: #363a42;
   /* usadas pela ilha e pelas páginas de erro */
   --dh-accent: var(--color-marca-600);
-  --dh-fg: #ededed;
-  --dh-muted: #a3a3a3;
-  --dh-faint: #8eabf0;
+  --dh-fg: #111318;
+  --dh-muted: #5b5f69;
+  --dh-faint: #2356d8;
 }
 
 html, body, #root { min-height: 100%; }
@@ -44,37 +46,79 @@ body {
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
-/* Fundo animado do sistema inteiro: a aurora (src/designs/aurora.tsx) em cinza. */
-.fundo-onda { position: fixed; inset: 0; z-index: 0; pointer-events: none; --dh-accent: #8c8c8c; }
-.fundo-onda .dh-aurora { height: 100%; min-height: 100%; }
+::selection { background: rgb(47 107 255 / 0.18); }
 input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
+
+/* Fundo animado (src/designs/dot-ripple.tsx): fixo atrás de tudo, azul bem claro. */
+.fundo-pontos { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.32; --dh-bg: transparent; --dh-accent: var(--color-marca-500); }
+.fundo-pontos .dh-ripple { height: 100%; min-height: 100%; }
+
+/* cartão com o topo tingido de azul, como os números do painel */
+@utility realce {
+  background: linear-gradient(180deg, rgb(47 107 255 / 0.07), rgb(47 107 255 / 0) 55%), var(--cartao);
+}
 
 @utility superficie {
   background: var(--cartao);
   border: 1px solid var(--linha);
+  box-shadow: var(--sombra);
+}
+/* listras diagonais do gráfico (como barra "de hoje") */
+@utility listrado {
+  background-image: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.28) 0 3px, transparent 3px 7px);
 }
 
 @layer components {
   .botao {
     display: inline-flex; align-items: center; gap: 8px;
     height: 36px; padding: 0 14px;
-    border: 1px solid var(--linha); border-radius: 8px;
-    background: var(--elevado); color: var(--dh-fg);
+    border: 1px solid var(--linha); border-radius: 10px;
+    background: #fff; color: var(--dh-fg);
     font-weight: 500; cursor: pointer;
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
-    transition: background-color 150ms var(--ease-padrao), transform 150ms var(--ease-padrao);
+    box-shadow: var(--sombra);
+    transition: background-color 160ms var(--ease-padrao), border-color 160ms var(--ease-padrao),
+      box-shadow 200ms var(--ease-padrao), transform 200ms var(--ease-padrao);
   }
-  .botao:hover { background: #222; }
-  .botao:active { transform: scale(0.98); }
+  .botao:hover { background: #fafafa; border-color: var(--color-slate-300); box-shadow: 0 2px 6px rgb(16 24 40 / 0.08); transform: translateY(-1px); }
+  .botao:active { transform: translateY(0) scale(0.98); box-shadow: var(--sombra); transition-duration: 80ms; }
   .botao:focus-visible { outline: 2px solid var(--color-gelo); outline-offset: 2px; }
-  .botao-primario { background: var(--color-marca-600); border-color: transparent; color: #fff; }
-  .botao-primario:hover { background: var(--color-marca-500); }
-  .botao-perigo { background: #b4383c; border-color: transparent; color: #fff; }
-  .botao-perigo:hover { background: #c74448; }
+  /* o ícone do botão dá um passinho no hover */
+  .botao > svg { transition: transform 220ms var(--ease-mola); }
+  .botao:hover > svg { transform: translateX(1px) rotate(-6deg) scale(1.08); }
+  .botao-primario { background: var(--color-tinta); border-color: var(--color-tinta); color: #fff; box-shadow: 0 1px 2px rgb(16 24 40 / 0.2), inset 0 1px 0 rgb(255 255 255 / 0.12); }
+  .botao-primario:hover { background: #262a33; border-color: #262a33; box-shadow: 0 6px 14px -4px rgb(16 24 40 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.12); }
+  .botao-perigo { background: #d92d36; border-color: #d92d36; color: #fff; }
+  .botao-perigo:hover { background: #c4242d; border-color: #c4242d; box-shadow: 0 6px 14px -4px rgb(217 45 54 / 0.4); }
 }
 
+/* ---------- Ícones vivos ----------
+   Cada ícone da navegação se desenha quando a tela abre e tem um gesto próprio no hover. */
+@keyframes tracar { from { stroke-dashoffset: 120; } to { stroke-dashoffset: 0; } }
+@keyframes retracar { from { stroke-dashoffset: 120; } to { stroke-dashoffset: 0; } }
+.icone-vivo :is(path, line, polyline, rect, circle) { stroke-dasharray: 120; stroke-dashoffset: 0; animation: tracar 900ms var(--ease-padrao) both; }
+.icone-vivo { transform-origin: 50% 50%; }
+@keyframes pula { 0%, 100% { transform: none; } 40% { transform: translateY(-3px); } 70% { transform: translateY(0.5px); } }
+@keyframes folheia { 0%, 100% { transform: none; } 30% { transform: rotate(-10deg) translateX(-1px); } 65% { transform: rotate(6deg); } }
+@keyframes volta { from { transform: rotate(0); } to { transform: rotate(-360deg); } }
+@keyframes empilha { 0%, 100% { transform: none; } 35% { transform: scale(1.15, 0.85) translateY(1px); } 65% { transform: scale(0.95, 1.1) translateY(-2px); } }
+@keyframes balanca { 0%, 100% { transform: none; } 20% { transform: rotate(16deg); } 45% { transform: rotate(-12deg); } 70% { transform: rotate(6deg); } }
+@keyframes acena { 0%, 100% { transform: none; } 30% { transform: scale(1.18); } 60% { transform: scale(0.96); } }
+@keyframes gira { from { transform: rotate(0); } to { transform: rotate(180deg); } }
+@keyframes pisca { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.group:hover .icone-vivo[data-anima="pula"] { animation: pula 520ms var(--ease-padrao); }
+.group:hover .icone-vivo[data-anima="folheia"] { animation: folheia 560ms var(--ease-padrao); }
+.group:hover .icone-vivo[data-anima="volta"] { animation: volta 700ms var(--ease-padrao); }
+.group:hover .icone-vivo[data-anima="empilha"] { animation: empilha 520ms var(--ease-padrao); }
+.group:hover .icone-vivo[data-anima="balanca"] { animation: balanca 620ms var(--ease-padrao); transform-origin: 50% 10%; }
+.group:hover .icone-vivo[data-anima="acena"] { animation: acena 480ms var(--ease-mola); }
+.group:hover .icone-vivo[data-anima="gira"] { animation: gira 700ms var(--ease-padrao); }
+/* o gráfico do Atividade se redesenha */
+.group:hover .icone-vivo[data-anima="traca"] :is(path, polyline) { animation: retracar 700ms var(--ease-padrao) both; }
+/* bolinha de status viva: pulsa devagar enquanto há problema */
+.ponto-vivo { animation: pisca 1.6s ease-in-out infinite; }
+
 /* Ilha de status: cor do ícone por tom, e a central de avisos que abre embaixo dela. */
-.dh-island[data-tone="erro"] i { background: #c74448; }
+.dh-island[data-tone="erro"] i { background: #d92d36; }
 .dh-island[data-tone="info"] i { background: var(--color-marca-600); }
 .dh-island > span > .size-2 { flex: none; }
 .ilha-painel {
@@ -82,33 +126,36 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
   width: min(92vw, 380px);
   overflow: hidden;
   border: 1px solid var(--linha);
-  border-radius: 14px;
-  background: var(--elevado);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: var(--sombra-alta);
   color: var(--dh-fg);
   opacity: 0;
   visibility: hidden;
-  transform: translateY(-6px);
-  transition: opacity 180ms var(--ease-padrao), transform 180ms var(--ease-padrao), visibility 0s 180ms;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: 50% 0;
+  transition: opacity 180ms var(--ease-padrao), transform 220ms var(--ease-padrao), visibility 0s 220ms;
 }
 .ilha-painel[data-aberta] {
   opacity: 1;
   visibility: visible;
   transform: none;
-  transition: opacity 180ms var(--ease-padrao), transform 180ms var(--ease-padrao), visibility 0s;
+  transition: opacity 180ms var(--ease-padrao), transform 220ms var(--ease-padrao), visibility 0s;
 }
 @layer components {
   .ilha-numero {
     display: flex; flex-direction: column; align-items: center; gap: 2px;
-    padding: 8px 4px; border-radius: 8px; background: rgb(255 255 255 / 0.04);
+    padding: 8px 4px; border-radius: 10px; background: var(--color-slate-100);
     font-size: 12px; color: var(--color-slate-500);
-    transition: background-color 150ms var(--ease-padrao);
+    transition: background-color 150ms var(--ease-padrao), transform 150ms var(--ease-padrao);
   }
-  .ilha-numero:hover { background: rgb(255 255 255 / 0.08); }
-  .ilha-numero b { font-size: 15px; font-weight: 500; color: var(--dh-fg); font-variant-numeric: tabular-nums; }
+  .ilha-numero:hover { background: var(--color-slate-200); transform: translateY(-1px); }
+  .ilha-numero b { font-size: 15px; font-weight: 600; color: var(--dh-fg); font-variant-numeric: tabular-nums; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ilha-painel, .ilha-painel[data-aberta] { transform: none; }
+  .icone-vivo, .icone-vivo *, .ponto-vivo { animation: none !important; }
+  .botao, .botao > svg { transform: none !important; }
 }
 
 /* ---------- Carregamento e movimento ----------
@@ -119,14 +166,14 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.4; }
     position: relative;
     overflow: hidden;
     border-radius: 6px;
-    background: rgb(255 255 255 / 0.06);
+    background: rgb(17 19 24 / 0.06);
   }
   .esqueleto::after {
     content: "";
     position: absolute;
     inset: 0;
     transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.07), transparent);
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.7), transparent);
     animation: brilho 1.4s var(--ease-padrao) infinite;
   }
 }

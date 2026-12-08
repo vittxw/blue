@@ -2,7 +2,7 @@
 import { Component, type ReactNode } from 'react';
 import { Route, Routes } from 'react-router';
 import { Confirmacoes } from './components/confirmar';
-import { FundoOnda, Layout } from './components/Layout';
+import { FundoPontos, Layout } from './components/Layout';
 import { ErrorCard } from './designs/error-pages';
 import { useEu } from './lib/consultas';
 import { Atividade } from './paginas/Atividade';
@@ -18,7 +18,7 @@ import { Usuarios } from './paginas/Usuarios';
 function PaginaErro({ code, title, text, recarregar }: { code: string; title: string; text: string; recarregar?: boolean }) {
   return (
     <>
-      <FundoOnda />
+      <FundoPontos />
       <div className="relative z-10 flex min-h-screen items-center justify-center p-4">
         <ErrorCard code={code} title={title} text={text}
           actions={recarregar

@@ -86,7 +86,7 @@ export function Configuracoes() {
         <Cartao>
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-sm font-medium text-tinta">Leitura com IA (NVIDIA)</h2>
-            <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', cfg.data!.iaConfigurada ? 'bg-emerald-400/15 text-emerald-200' : 'bg-red-400/15 text-red-200')}>
+            <span className={cx('rounded-full px-2 py-0.5 text-xs font-medium', cfg.data!.iaConfigurada ? 'bg-emerald-400/15 text-emerald-700' : 'bg-red-400/15 text-red-700')}>
               {cfg.data!.iaConfigurada ? 'chave configurada' : 'falta a chave (veja Chaves de acesso, abaixo)'}
             </span>
           </div>
@@ -107,7 +107,7 @@ export function Configuracoes() {
             </div>
           )}
           {testes && (
-            <ul className="mt-3 divide-y divide-white/10 rounded-lg border border-white/12 bg-white/[0.05] text-sm">
+            <ul className="mt-3 divide-y divide-tinta/10 rounded-lg border border-tinta/12 bg-tinta/[0.05] text-sm">
               {testes.map((t) => (
                 <li key={t.modelo} className="flex flex-wrap items-baseline gap-2 px-3 py-2">
                   <span className={t.ok ? 'text-emerald-700' : 'text-red-700'}>{t.ok ? '✓' : '✗'}</span>
@@ -121,7 +121,7 @@ export function Configuracoes() {
           {disponiveis && (
             <details className="mt-3 text-sm" open>
               <summary className="cursor-pointer text-slate-700">{disponiveis.length} modelos disponíveis na sua chave</summary>
-              <ul className="mt-2 max-h-64 overflow-auto rounded-lg border border-white/12 bg-white/[0.05] p-2 font-mono text-xs leading-5">
+              <ul className="mt-2 max-h-64 overflow-auto rounded-lg border border-tinta/12 bg-tinta/[0.05] p-2 font-mono text-xs leading-5">
                 {disponiveis.map((m) => <li key={m}>{m}</li>)}
               </ul>
             </details>
@@ -202,7 +202,7 @@ function ChavesDeAcesso() {
                   <p className="mt-1 text-xs">
                     {s?.origem === 'cloudflare' && <span className="text-emerald-700">✓ configurada na Cloudflare</span>}
                     {s?.origem === 'site' && <span className="text-emerald-700">✓ configurada{s.por ? ` por ${s.por}` : ''}{s.em ? ` em ${new Date(s.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}` : ''}</span>}
-                    {!s?.origem && <span className="text-amber-300">não configurada</span>}
+                    {!s?.origem && <span className="text-amber-700">não configurada</span>}
                   </p>
                 </div>
                 <div className="flex gap-2">

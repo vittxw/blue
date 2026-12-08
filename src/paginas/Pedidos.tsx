@@ -1,7 +1,7 @@
 // Pedidos: mesmas funções do site antigo, com a lista guardada no servidor e compartilhada pela equipe.
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { useLocation } from 'react-router';
 import { aEnviar, chaveItem, completo, itemOk, marcados, pendencias, pronto } from '../../shared/regras';
 import type { DadosPedido, PedidoRegistro, ProdutoCA } from '../../shared/tipos';
 import { confirmar } from '../components/confirmar';
@@ -326,9 +326,6 @@ export function Pedidos() {
       <Titulo titulo="Pedidos" descricao="Envie os PDFs dos pedidos, confira cliente e produtos e crie os orçamentos no Conta Azul."
         acoes={salvo ? <span className="text-xs text-slate-500">{salvo}</span> : undefined} />
 
-      {status.data && !status.data.configurado && (
-        <Aviso tipo="erro" className="mb-4">Falta configurar o acesso ao Conta Azul: cole o Client ID e o Client Secret em <Link to="/configuracoes" className="font-medium underline">Configurações → Chaves de acesso</Link>.</Aviso>
-      )}
       {status.data && status.data.configurado && !status.data.conectado && (
         <Aviso tipo="alerta" className="mb-4">O Conta Azul está desconectado. Sem a conexão não dá para procurar clientes e produtos nem criar orçamentos. Um administrador conecta na tela <a className="font-medium underline" href="/conta-azul">Conta Azul</a>.</Aviso>
       )}

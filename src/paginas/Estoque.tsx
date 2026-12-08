@@ -197,13 +197,13 @@ export function Estoque() {
             <Botao onClick={rebuscar} disabled={rebuscando}>{rebuscando ? <><Giro /> Buscando…</> : 'Buscar produtos de novo'}</Botao>
           </div>
 
-          <div className="mt-6 rounded-xl border border-white/12 bg-white/[0.05] p-4">
+          <div className="mt-6 rounded-xl border border-tinta/12 bg-tinta/[0.05] p-4">
             <h3 className="text-sm font-medium text-tinta">Como lançar no Conta Azul <small className="font-normal text-slate-500">(inventário via planilha — o jeito que o Conta Azul aceita)</small></h3>
             <Passo n={1}>No Conta Azul: <b>Estoque → Inventários → Novo inventário via planilha</b>. Preencha descrição e responsável, clique em <b>Continuar</b>, escolha <b>Adicionar todos os produtos cadastrados</b> e clique em <b>Exportar planilha</b>.</Passo>
             <Passo n={2}>
               Envie aqui a planilha que baixou. O site preenche a coluna “Quantidade inventariada” com os <b>{nMarc}</b> produtos marcados e <b>remove os outros</b> (para não zerar o estoque deles).
               <div className="mt-2">
-                <label className={cx('inline-flex h-9 cursor-pointer items-center rounded-lg bg-marca-600 px-3.5 text-sm font-medium text-white transition-colors hover:bg-marca-500', (prob.length > 0 || !nMarc || resPlanilha === 'carregando') && 'pointer-events-none opacity-50')}>
+                <label className={cx('inline-flex h-9 cursor-pointer items-center botao botao-primario text-sm', (prob.length > 0 || !nMarc || resPlanilha === 'carregando') && 'pointer-events-none opacity-50')}>
                   Enviar planilha do Conta Azul
                   <input type="file" hidden accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={prob.length > 0 || !nMarc}
                     onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void planilha(f); }} />
@@ -259,7 +259,7 @@ export function Estoque() {
 function Passo({ n, children }: { n: number; children: React.ReactNode }) {
   return (
     <div className="mt-3 flex gap-3 text-sm leading-6 text-slate-700">
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-white/10 font-mono text-xs font-medium text-tinta">{n}</span>
+      <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-tinta/10 font-mono text-xs font-medium text-tinta">{n}</span>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -270,7 +270,7 @@ function LinhaEstoque({ i, marcar, novo, escolher }: { i: ItemEstoque; marcar: (
   const atual = i.produto?.estoque;
   const dif = atual != null && i.novo !== '' ? Number(i.novo) - atual : null;
   return (
-    <div className={cx('grid grid-cols-2 gap-2 rounded-xl border border-white/12 bg-white/[0.04] p-3 lg:grid-cols-[28px_80px_minmax(0,1.2fr)_minmax(0,1.5fr)_90px_104px_80px_minmax(0,1fr)] lg:items-start lg:gap-3 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-2.5',
+    <div className={cx('grid grid-cols-2 gap-2 rounded-xl border border-tinta/12 bg-tinta/[0.04] p-3 lg:grid-cols-[28px_80px_minmax(0,1.2fr)_minmax(0,1.5fr)_90px_104px_80px_minmax(0,1fr)] lg:items-start lg:gap-3 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-0 lg:py-2.5',
       feito && 'bg-emerald-400/10', !feito && !i.marcado && 'opacity-55')}>
       <div className="col-span-2 flex items-center gap-2 lg:col-span-1 lg:pt-1">
         {feito ? <span className="text-emerald-700">✓</span> : <Caixinha marcado={i.marcado} aoMudar={marcar} />}

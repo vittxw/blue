@@ -22,7 +22,7 @@ export function Confirmacoes() {
   const invalido = !!p?.campo && valor.length < (p.campo.minimo ?? 1);
   return (
     <dialog ref={ref} onCancel={(e) => { e.preventDefault(); fechar(null); }}
-      className="m-auto w-[min(92vw,440px)] rounded-2xl border border-white/10 bg-[var(--elevado)] p-0 text-tinta shadow-lg shadow-black/50 backdrop:bg-black/70">
+      className="m-auto w-[min(92vw,440px)] rounded-2xl border border-[var(--linha)] bg-[var(--elevado)] p-0 text-tinta shadow-lg shadow-black/[0.08] backdrop:bg-black/30 backdrop:backdrop-blur-[2px]">
       {p && (
         <form method="dialog" className="p-5" onSubmit={(e) => { e.preventDefault(); if (!invalido) fechar(p.campo ? valor : ''); }}>
           <h2 className="text-base font-medium">{p.titulo}</h2>

@@ -1,4 +1,5 @@
 // Peças pequenas reaproveitadas em todas as telas.
+import { Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react';
 import { ROTULO, type StatusCasamento } from '../../shared/tipos';
 import { api, mensagem } from '../lib/api';
@@ -17,7 +18,7 @@ export function Botao({ variante = 'secundario', className, ...p }: ButtonHTMLAt
     className={cx(VAR[variante], 'justify-center text-sm whitespace-nowrap disabled:pointer-events-none disabled:opacity-50', className)} />;
 }
 
-export const classeCampo = 'h-9 w-full rounded-lg border border-white/10 bg-[var(--elevado)] px-2.5 text-sm text-tinta outline-none transition-colors placeholder:text-slate-500 hover:border-white/20 focus:border-gelo focus:ring-2 focus:ring-gelo/25 disabled:cursor-not-allowed disabled:opacity-55 [&>option]:bg-[var(--elevado)]';
+export const classeCampo = 'h-9 w-full rounded-lg border border-tinta/10 bg-[var(--elevado)] px-2.5 text-sm text-tinta shadow-[var(--sombra)] outline-none transition-colors placeholder:text-slate-400 hover:border-tinta/25 focus:border-gelo focus:ring-2 focus:ring-gelo/25 disabled:cursor-not-allowed disabled:opacity-55 [&>option]:bg-[var(--elevado)]';
 
 export function Rotulo({ titulo, children, className }: { titulo: ReactNode; children: ReactNode; className?: string }) {
   return (
@@ -60,23 +61,23 @@ export function Caixinha({ marcado, parcial, aoMudar, ...p }: { marcado: boolean
 
 const COR_STATUS: Record<StatusCasamento, string> = {
   memoria: 'bg-gelo/10 text-gelo ring-gelo/20',
-  codigo: 'bg-emerald-400/15 text-emerald-200 ring-emerald-300/25',
-  nome: 'bg-emerald-400/15 text-emerald-200 ring-emerald-300/25',
-  manual: 'bg-white/5 text-slate-700 ring-white/10',
-  documento: 'bg-emerald-400/15 text-emerald-200 ring-emerald-300/25',
-  sugestao: 'bg-sol/15 text-amber-200 ring-sol/30',
-  nao_encontrado: 'bg-red-400/15 text-red-200 ring-red-300/25',
+  codigo: 'bg-emerald-400/15 text-emerald-700 ring-emerald-600/25',
+  nome: 'bg-emerald-400/15 text-emerald-700 ring-emerald-600/25',
+  manual: 'bg-tinta/5 text-slate-700 ring-tinta/10',
+  documento: 'bg-emerald-400/15 text-emerald-700 ring-emerald-600/25',
+  sugestao: 'bg-sol/15 text-amber-700 ring-sol/30',
+  nao_encontrado: 'bg-red-400/15 text-red-700 ring-red-600/25',
 };
 export function Etiqueta({ status, children, title }: { status?: StatusCasamento; children?: ReactNode; title?: string }) {
-  return <span title={title} className={cx('inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset', status ? COR_STATUS[status] : 'bg-white/10 text-white/80 ring-white/15')}>{children ?? (status ? ROTULO[status] : '')}</span>;
+  return <span title={title} className={cx('inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[11px] font-medium ring-1 ring-inset', status ? COR_STATUS[status] : 'bg-tinta/10 text-slate-600 ring-tinta/15')}>{children ?? (status ? ROTULO[status] : '')}</span>;
 }
 
 type TipoSelo = 'ok' | 'atencao' | 'ruim' | 'neutro';
 const COR_SELO: Record<TipoSelo, string> = {
-  ok: 'bg-emerald-400/15 text-emerald-200 ring-emerald-300/30',
-  atencao: 'bg-sol/15 text-amber-200 ring-sol/35',
-  ruim: 'bg-red-400/15 text-red-200 ring-red-300/30',
-  neutro: 'bg-white/10 text-white/80 ring-white/20',
+  ok: 'bg-emerald-400/15 text-emerald-700 ring-emerald-600/30',
+  atencao: 'bg-sol/15 text-amber-700 ring-sol/35',
+  ruim: 'bg-red-400/15 text-red-700 ring-red-600/30',
+  neutro: 'bg-tinta/10 text-slate-600 ring-tinta/20',
 };
 export function Selo({ tipo = 'neutro', children }: { tipo?: TipoSelo; children: ReactNode }) {
   return <span className={cx('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset', COR_SELO[tipo])}>{children}</span>;
@@ -84,10 +85,10 @@ export function Selo({ tipo = 'neutro', children }: { tipo?: TipoSelo; children:
 
 type TipoAviso = 'info' | 'alerta' | 'erro' | 'sucesso';
 const COR_AVISO: Record<TipoAviso, string> = {
-  info: 'border-white/15 bg-white/[0.07] text-slate-700',
-  alerta: 'border-sol/35 bg-sol/[0.12] text-amber-100',
-  erro: 'border-red-300/35 bg-red-500/[0.14] text-red-100',
-  sucesso: 'border-emerald-300/35 bg-emerald-400/[0.12] text-emerald-100',
+  info: 'border-marca-500/20 bg-[#f3f6ff] text-slate-700',
+  alerta: 'border-sol/35 bg-[#fdf8ea] text-amber-800',
+  erro: 'border-red-600/35 bg-[#fdf2f2] text-red-700',
+  sucesso: 'border-emerald-600/35 bg-[#eefaf3] text-emerald-800',
 };
 export function Aviso({ tipo = 'info', children, className }: { tipo?: TipoAviso; children: ReactNode; className?: string }) {
   return <div role={tipo === 'erro' ? 'alert' : undefined} className={cx('rounded-xl border px-4 py-3 text-sm leading-6 whitespace-pre-line', COR_AVISO[tipo], className)}>{children}</div>;
@@ -192,12 +193,15 @@ export function ZonaArquivo({ aceita, multiplo, titulo, detalhe, aoEscolher, des
       onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
       onDragLeave={() => setArrastando(false)}
       onDrop={(e) => { e.preventDefault(); setArrastando(false); if (!desativado) aoEscolher([...e.dataTransfer.files]); }}
-      className={cx('flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed px-4 py-8 text-center transition-colors sm:px-6',
-        arrastando ? 'border-gelo bg-gelo/5' : 'border-white/15 bg-[var(--cartao)] hover:border-white/30 hover:bg-white/[0.03]',
+      className={cx('group flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed px-4 py-8 text-center transition-[border-color,background-color,box-shadow] duration-200 sm:px-6',
+        arrastando ? 'border-gelo bg-gelo/5 shadow-[0_0_0_4px_rgb(47_107_255/0.08)]' : 'border-marca-500/25 bg-[var(--cartao)] hover:border-marca-500/60 hover:bg-marca-500/[0.03]',
         desativado && 'pointer-events-none opacity-60')}
     >
       <input type="file" hidden accept={aceita} multiple={multiplo} disabled={desativado}
         onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ''; if (f.length) aoEscolher(f); }} />
+      <span className={cx('mb-2 grid size-10 place-items-center rounded-full ring-1 transition-colors', arrastando ? 'bg-marca-500 text-white ring-marca-500' : 'bg-marca-500/[0.08] text-gelo ring-marca-500/15 group-hover:bg-marca-500 group-hover:text-white')}>
+        <Upload data-anima="pula" className="icone-vivo size-[18px]" strokeWidth={1.75} />
+      </span>
       <strong className="text-[15px] font-medium text-tinta">{titulo}</strong>
       <span className="text-sm text-slate-600">{detalhe}</span>
     </label>
@@ -227,12 +231,12 @@ export function BuscaContaAzul<T extends { id: string }>({ url, placeholder, mos
         onChange={(e) => setQ(e.target.value)} onFocus={() => setAberto(true)} onBlur={() => setTimeout(() => setAberto(false), 150)}
         className={cx(classeCampo, 'h-8 text-[13px]')} />
       {aberto && (erro || lista) && (
-        <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-lg border border-white/10 bg-[var(--elevado)] py-1 text-[13px] text-tinta shadow-lg">
-          {erro ? <div className="px-3 py-2 text-red-300">{erro}</div>
+        <div className="absolute inset-x-0 top-full z-30 mt-1 max-h-64 overflow-auto rounded-lg border border-tinta/10 bg-[var(--elevado)] py-1 text-[13px] text-tinta shadow-lg">
+          {erro ? <div className="px-3 py-2 text-red-700">{erro}</div>
             : !lista!.length ? <div className="px-3 py-2 text-slate-500">Nada encontrado no Conta Azul</div>
               : lista!.map((x) => (
                 <div key={x.id} onMouseDown={(e) => { e.preventDefault(); aoEscolher(x); setQ(''); setAberto(false); }}
-                  className="cursor-pointer px-3 py-1.5 hover:bg-white/[0.06]">{mostrar(x)}</div>
+                  className="cursor-pointer px-3 py-1.5 hover:bg-marca-500/[0.06]">{mostrar(x)}</div>
               ))}
         </div>
       )}
@@ -246,7 +250,7 @@ export function Sugestoes<T extends { id: string; nome: string }>({ lista, aoEsc
     <div className="mt-1 flex flex-wrap gap-1">
       {lista.map((c) => (
         <button key={c.id} type="button" title={titulo?.(c)} onClick={() => aoEscolher(c)}
-          className="rounded-md border border-white/10 bg-white/5 px-2 py-0.5 text-left text-xs text-slate-700 transition-colors hover:border-gelo/50 hover:text-tinta">{c.nome}</button>
+          className="rounded-md border border-tinta/10 bg-tinta/5 px-2 py-0.5 text-left text-xs text-slate-700 transition-colors hover:border-gelo/50 hover:bg-marca-500/[0.05] hover:text-gelo">{c.nome}</button>
       ))}
     </div>
   );

@@ -141,7 +141,7 @@ export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolh
 
 function LinhaItem({ i, bloqueado, mudar, escolher }: { i: ItemPedido; bloqueado: boolean; mudar: (fn: (i: ItemPedido) => void) => void; escolher: (p: ProdutoCA) => void }) {
   return (
-    <div className={cx('rounded-xl border border-white/12 bg-white/[0.04] p-3 md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-2.5', GRADE,
+    <div className={cx('rounded-xl border border-tinta/12 bg-tinta/[0.04] p-3 md:rounded-none md:border-0 md:bg-transparent md:px-0 md:py-2.5', GRADE,
       i.enviadoNo && 'bg-emerald-400/10', !i.enviadoNo && !i.selecionado && 'opacity-55')}>
       {/* marcar */}
       <div className="mb-2 flex items-center gap-2 md:mb-0 md:pt-2">
