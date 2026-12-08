@@ -33,7 +33,7 @@
   "vars": {
     // Precisa ser IGUAL à URL de redirecionamento cadastrada no aplicativo do Conta Azul.
     // Com domínio próprio, use https://SEU-DOMINIO/api/conta-azul/retorno (a conexão fica automática).
-    "CA_REDIRECT_URI": "https://www.contaazul.com",
+    "CA_REDIRECT_URI": "https://blue-egc.pages.dev/api/conta-azul/retorno",
     // Login obrigatório. "nao" deixaria qualquer pessoa com o endereço entrar como administrador.
     "EXIGIR_LOGIN": "sim"
   }
