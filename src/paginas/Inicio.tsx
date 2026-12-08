@@ -1,7 +1,7 @@
 // Painel inicial: a tela principal do site antigo (marca, conexão, tipo de leitura, enviar PDFs, resumo dos pedidos)
 // com o que faltava nele: o que precisa de atenção, números de orçamentos, gráfico por dia e o último estoque.
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, ArrowRight, BarChart3, Boxes, CalendarCheck, CalendarDays, CheckCircle2, FileText, Plug, Receipt, TrendingUp, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, ArrowRight, BarChart3, Boxes, CalendarCheck, CalendarDays, CheckCircle2, FileText, ListChecks, Plug, Receipt, Send, TrendingUp, type LucideIcon } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { completo, marcados, pendencias, pronto } from '../../shared/regras';
@@ -45,18 +45,30 @@ export function Inicio() {
 
   return (
     <div className="space-y-4">
-      {/* cabeçalho do site antigo: marcas, título e selos de conexão / leitura */}
-      <section className="superficie realce flex flex-wrap items-center gap-x-6 gap-y-4 rounded-xl p-4 sm:p-5">
-        <div className="flex items-center gap-4">
-          <img src="/marcas/logo-congelart.png" alt="Congelart Alimentos" className="dark:hidden h-11 w-auto" /><img src="/marcas/logo-congelart-clara.png" alt="Congelart Alimentos" className="hidden dark:block h-11 w-auto" />
-          <span className="h-9 w-px bg-tinta/10" />
-          <img src="/marcas/logo-romeiro.png" alt="Romeiro Soluções Empresariais" className="dark:hidden h-9 w-auto" /><img src="/marcas/logo-romeiro-clara.png" alt="Romeiro Soluções Empresariais" className="hidden dark:block h-9 w-auto" />
+      {/* cabeçalho: marcas, o que o sistema faz (o caminho do pedido) e os selos de conexão / leitura */}
+      <section className="cabecalho-inicio superficie relative overflow-hidden rounded-2xl p-5 sm:p-7">
+        <div className="relative flex flex-wrap items-start justify-between gap-x-8 gap-y-5">
+          <div className="min-w-0 max-w-xl">
+            <div className="inline-flex items-center gap-3 rounded-full border border-tinta/[0.08] bg-[var(--elevado)]/70 py-1.5 pr-4 pl-2 shadow-[var(--sombra)] backdrop-blur">
+              <img src="/marcas/logo-congelart.png" alt="Congelart Alimentos" className="dark:hidden h-7 w-auto" /><img src="/marcas/logo-congelart-clara.png" alt="Congelart Alimentos" className="hidden dark:block h-7 w-auto" />
+              <span className="text-xs text-slate-400">×</span>
+              <img src="/marcas/logo-romeiro.png" alt="Romeiro Soluções Empresariais" className="dark:hidden h-5 w-auto" /><img src="/marcas/logo-romeiro-clara.png" alt="Romeiro Soluções Empresariais" className="hidden dark:block h-5 w-auto" />
+            </div>
+            <h1 className="mt-5 text-2xl font-semibold tracking-tight text-tinta sm:text-3xl">Pedidos e orçamentos</h1>
+            <p className="mt-1.5 text-sm leading-6 text-slate-600 sm:text-[15px]">Do PDF do pedido ao orçamento no Conta Azul, com o estoque em dia.</p>
+          </div>
+
+          {/* o caminho do pedido, em três passos */}
+          <ol className="hidden items-center gap-2 self-center lg:flex" aria-label="Como funciona">
+            <Passo icone={FileText} rotulo="PDF do pedido" />
+            <Seta />
+            <Passo icone={ListChecks} rotulo="Conferência" />
+            <Seta />
+            <Passo icone={Send} rotulo="Conta Azul" destaque />
+          </ol>
         </div>
-        <div className="min-w-[220px] flex-1">
-          <h1 className="text-xl font-medium text-tinta">Início <span className="font-normal text-slate-500">· Congelart → Conta Azul</span></h1>
-          <p className="text-sm text-slate-600">Orçamentos a partir dos pedidos e atualização de estoque</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+
+        <div className="relative mt-6 flex flex-wrap items-center gap-2 border-t border-tinta/[0.07] pt-4">
           <Selo cor={!ca ? 'neutro' : ca.conectado && !ca.erro ? 'ok' : 'ruim'}>
             {!ca ? (status.error ? 'Conta Azul sem resposta' : 'Verificando…') : ca.conectado && !ca.erro ? 'Conta Azul conectado' : 'Conta Azul desconectado'}
           </Selo>
@@ -64,7 +76,7 @@ export function Inicio() {
             leitura: {config.data.iaConfigurada ? 'IA' : 'automática'}
           </Selo>}
           {eu.semLogin && <Selo cor="atencao" title="Qualquer pessoa com o endereço entra. Ligue o login em EXIGIR_LOGIN.">login desligado</Selo>}
-          {ca && !ca.conectado && ca.configurado && <Botao variante="primario" onClick={() => navegar('/conta-azul')}><Plug className="size-4" /> Conectar ao Conta Azul</Botao>}
+          {ca && !ca.conectado && ca.configurado && <Botao variante="primario" className="sm:ml-auto" onClick={() => navegar('/conta-azul')}><Plug className="size-4" /> Conectar ao Conta Azul</Botao>}
         </div>
       </section>
 
@@ -199,6 +211,22 @@ function LinhaAtencao({ p }: { p: PedidoRegistro }) {
       </Link>
     </li>
   );
+}
+
+// um passo do caminho do pedido, no cabeçalho
+function Passo({ icone: Icone, rotulo, destaque }: { icone: LucideIcon; rotulo: string; destaque?: boolean }) {
+  return (
+    <li className="group flex flex-col items-center gap-2">
+      <span className={cx('grid size-12 place-items-center rounded-2xl ring-1 transition-transform duration-300 group-hover:-translate-y-1',
+        destaque ? 'bg-marca-500 text-white shadow-[0_8px_20px_-6px_rgb(47_107_255/0.6)] ring-marca-500' : 'bg-[var(--elevado)] text-gelo shadow-[var(--sombra)] ring-tinta/[0.08]')}>
+        <Icone data-anima="pula" className="icone-vivo size-5" strokeWidth={1.75} />
+      </span>
+      <span className="text-xs font-medium text-slate-600">{rotulo}</span>
+    </li>
+  );
+}
+function Seta() {
+  return <li aria-hidden className="seta-fluxo mb-6 h-px w-10 xl:w-16" />;
 }
 
 // ícone pequeno num quadradinho azul, ao lado dos títulos
