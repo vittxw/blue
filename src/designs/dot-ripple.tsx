@@ -67,7 +67,9 @@ export function DotRipple({ children }: { children?: ReactNode }) {
     const draw = (now: number) => {
       frame = 0;
       const css = getComputedStyle(canvas).color;
-      const parts = css.match(/[\d.]+/g)!.slice(0, 3).map(Number);
+      const numeros = css.match(/[\d.]+/g); // vem vazio se a tela trocou no meio do quadro
+      if (!numeros || numeros.length < 3) return;
+      const parts = numeros.slice(0, 3).map(Number);
       gl.uniform3fv(tone, css.startsWith("color(") ? parts : parts.map((part) => part / 255));
       gl.uniform2f(size, canvas.width, canvas.height);
       gl.uniform1f(time, still ? 8 : now / 1000);

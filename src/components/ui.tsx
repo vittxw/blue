@@ -187,24 +187,27 @@ export function Titulo({ titulo, descricao, acoes }: { titulo: string; descricao
 }
 
 // área para arrastar arquivos ou clicar
-export function ZonaArquivo({ aceita, multiplo, titulo, detalhe, aoEscolher, desativado }: { aceita: string; multiplo?: boolean; titulo: string; detalhe: string; aoEscolher: (f: File[]) => void; desativado?: boolean }) {
+export function ZonaArquivo({ aceita, multiplo, titulo, detalhe, aoEscolher, desativado, compacto }: { aceita: string; multiplo?: boolean; titulo: string; detalhe: string; aoEscolher: (f: File[]) => void; desativado?: boolean; compacto?: boolean }) {
   const [arrastando, setArrastando] = useState(false);
   return (
     <label
       onDragOver={(e) => { e.preventDefault(); setArrastando(true); }}
       onDragLeave={() => setArrastando(false)}
       onDrop={(e) => { e.preventDefault(); setArrastando(false); if (!desativado) aoEscolher([...e.dataTransfer.files]); }}
-      className={cx('group flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed px-4 py-8 text-center transition-[border-color,background-color,box-shadow] duration-200 sm:px-6',
+      className={cx('group flex cursor-pointer rounded-xl border border-dashed transition-[border-color,background-color,box-shadow] duration-200',
+        compacto ? 'flex-row items-center gap-3 px-4 py-3 text-left' : 'flex-col items-center justify-center gap-1 px-4 py-8 text-center sm:px-6',
         arrastando ? 'border-gelo bg-gelo/5 shadow-[0_0_0_4px_rgb(47_107_255/0.08)]' : 'border-marca-500/25 bg-[var(--cartao)] hover:border-marca-500/60 hover:bg-marca-500/[0.03]',
         desativado && 'pointer-events-none opacity-60')}
     >
       <input type="file" hidden accept={aceita} multiple={multiplo} disabled={desativado}
         onChange={(e) => { const f = [...(e.target.files || [])]; e.target.value = ''; if (f.length) aoEscolher(f); }} />
-      <span className={cx('mb-2 grid size-10 place-items-center rounded-full ring-1 transition-colors', arrastando ? 'bg-marca-500 text-white ring-marca-500' : 'bg-marca-500/[0.08] text-gelo ring-marca-500/15 group-hover:bg-marca-500 group-hover:text-white')}>
+      <span className={cx('grid shrink-0 place-items-center rounded-full ring-1 transition-colors', compacto ? 'size-9' : 'mb-2 size-10', arrastando ? 'bg-marca-500 text-white ring-marca-500' : 'bg-marca-500/[0.08] text-gelo ring-marca-500/15 group-hover:bg-marca-500 group-hover:text-white')}>
         <Upload data-anima="pula" className="icone-vivo size-[18px]" strokeWidth={1.75} />
       </span>
-      <strong className="text-[15px] font-medium text-tinta">{titulo}</strong>
-      <span className="text-sm text-slate-600">{detalhe}</span>
+      <span className={cx('flex min-w-0 flex-col', !compacto && 'items-center gap-1')}>
+        <strong className={cx('font-medium text-tinta', compacto ? 'text-sm' : 'text-[15px]')}>{titulo}</strong>
+        <span className={cx('text-slate-600', compacto ? 'truncate text-xs' : 'text-sm')}>{detalhe}</span>
+      </span>
     </label>
   );
 }

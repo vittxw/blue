@@ -1,9 +1,10 @@
 // Um pedido na tela: número, cliente, data/prazo/pagamento, itens, pendências e envio. (Mesmo conteúdo do site antigo.)
+import { ChevronRight } from 'lucide-react';
 import { memo } from 'react';
 import { aEnviar, completo, fmtDoc, marcados, pendencias, r2, totalPedido } from '../../shared/regras';
 import { TIPOS_PAGAMENTO, type ClienteCA, type DadosPedido, type ItemPedido, type PedidoRegistro, type ProdutoCA, type TipoPagamento } from '../../shared/tipos';
 import { Aviso, Botao, BuscaContaAzul, Caixinha, Entrada, EntradaNumero, Etiqueta, Giro, Rotulo, Selecao, Selo, Sugestoes, classeCampo, cx } from '../components/ui';
-import { brl, dataHora } from '../lib/formato';
+import { brl, dataBR, dataHora } from '../lib/formato';
 
 type Props = {
   p: PedidoRegistro;
@@ -12,6 +13,7 @@ type Props = {
   rebuscar: () => void; rebuscando: boolean;
   enviar: () => void; enviando: boolean;
   descartar: () => void; descartando: boolean;
+  aberto: boolean; alternar: () => void;
 };
 
 const novoItem = (): ItemPedido => ({
@@ -22,7 +24,7 @@ const novoItem = (): ItemPedido => ({
 // colunas da tabela de itens (em telas pequenas cada item vira um cartão)
 const GRADE = 'md:grid md:grid-cols-[32px_92px_minmax(0,1.2fr)_minmax(0,1.5fr)_84px_100px_104px] md:items-start md:gap-3';
 
-export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolherProduto, rebuscar, rebuscando, enviar, enviando, descartar, descartando }: Props) {
+export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolherProduto, rebuscar, rebuscando, enviar, enviando, descartar, descartando, aberto, alternar }: Props) {
   const p = reg.dados;
   const feito = completo(p);
   const pend = pendencias(p);
@@ -45,14 +47,30 @@ export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolh
   const mudarItem = (id: string, fn: (i: ItemPedido) => void) => alterar((d) => { const i = d.itens.find((x) => x.id === id); if (i) fn(i); });
 
   return (
-    <article id={`p-${reg.id}`} className={cx('superficie scroll-mt-24 rounded-xl p-4 transition sm:p-5', feito && 'opacity-75')}>
-      {/* topo */}
+    <article id={`p-${reg.id}`} className={cx('superficie scroll-mt-32 rounded-xl transition', feito && 'opacity-75', aberto && 'ring-1 ring-marca-500/25')}>
+      {/* resumo: sempre visível; clicar abre/fecha o pedido */}
+      <button type="button" onClick={alternar} aria-expanded={aberto}
+        className="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors hover:bg-[var(--hover)] sm:px-5">
+        <ChevronRight className={cx('size-4 shrink-0 text-slate-500 transition-transform duration-200', aberto && 'rotate-90 text-gelo')} />
+        <div className="min-w-0 flex-1">
+          <div className="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">
+            <b className="shrink-0 text-tinta">{p.numero || 'sem número'}</b>
+            <span className="line-clamp-2 text-sm text-slate-700 sm:truncate">{p.cliente?.nome || p.clientePdf.nome || 'cliente não identificado'}</span>
+          </div>
+          <div className="mt-0.5 truncate text-xs text-slate-500">
+            {[dataBR(p.data), `${nTodos} ${nTodos === 1 ? 'item' : 'itens'}`, brl(tot), p.arquivos.join(', ')].filter(Boolean).join(' · ')}
+          </div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5 sm:hidden">{rascunho}{estado}</div>
+        </div>
+        <div className="hidden shrink-0 flex-wrap justify-end gap-1.5 sm:flex">{rascunho}{estado}</div>
+      </button>
+
+      {aberto && <div className="surge border-t border-slate-200/80 px-4 pt-4 pb-4 sm:px-5 sm:pb-5">
       <div className="flex flex-wrap items-end gap-3">
         <Rotulo titulo="Pedido nº" className="w-40">
           <Entrada value={p.numero} disabled={bloqueado} onChange={(e) => { const v = e.target.value; alterar((d) => { d.numero = v; }); }} className="font-medium" />
         </Rotulo>
         <div className="min-w-0 flex-1 truncate pb-2 text-xs text-slate-500">{p.arquivos.length ? `de ${p.arquivos.join(', ')}` : ''}</div>
-        <div className="flex flex-wrap justify-end gap-1.5 pb-1.5">{rascunho}{estado}</div>
       </div>
 
       {/* cliente, data, prazo, pagamento */}
@@ -154,6 +172,7 @@ export const PedidoCartao = memo(function PedidoCartao({ p: reg, alterar, escolh
           </Botao>
         </div>
       </div>
+      </div>}
     </article>
   );
 });

@@ -1,12 +1,13 @@
 // Pedidos: mesmas funções do site antigo, com a lista guardada no servidor e compartilhada pela equipe.
 import { useQueryClient } from '@tanstack/react-query';
+import { ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router';
 import { aEnviar, chaveItem, completo, itemOk, marcados, pendencias, pronto } from '../../shared/regras';
 import type { DadosPedido, EventoLeitura, PedidoRegistro, ProdutoCA } from '../../shared/tipos';
 import { confirmar } from '../components/confirmar';
 import { LeituraAoVivo } from '../components/LeituraAoVivo';
-import { Aviso, Botao, Caixinha, EsqueletoPedidos, Giro, Selecao, Titulo, ZonaArquivo } from '../components/ui';
+import { Aviso, Botao, Entrada, EsqueletoPedidos, Giro, Selecao, Titulo, ZonaArquivo, cx } from '../components/ui';
 import { receber } from '../lib/entrega';
 import { marcarMeu, naIlha } from '../lib/ilha';
 import { api, apiAoVivo, ErroApi, mensagem } from '../lib/api';
@@ -17,6 +18,7 @@ import { juntar } from '../lib/juntar';
 import { PedidoCartao } from './PedidoCartao';
 
 type Casamento = { status: DadosPedido['statusCliente']; produto: ProdutoCA | null; candidatos: ProdutoCA[] };
+type Filtro = 'todos' | 'pendencia' | 'prontos' | 'parciais' | 'enviados';
 type RespostaEnvio = { ok: true; repetido: boolean; numeroVenda: string; total: number; pedido: PedidoRegistro };
 
 const hora = () => new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -41,7 +43,10 @@ export function Pedidos() {
   const [descartando, setDescartando] = useState<Set<string>>(new Set());
   const [tirando, setTirando] = useState(false);
   const [rebuscando, setRebuscando] = useState<Set<string>>(new Set());
-  const [soPendencias, setSoPendencias] = useState(false);
+  const [filtro, setFiltro] = useState<Filtro>('todos');
+  const [busca, setBusca] = useState('');
+  const [abertos, setAbertos] = useState<Set<string>>(new Set());
+  const alternar = (id: string) => setAbertos((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const [produtoMassa, setProdutoMassa] = useState('');
 
   const servidor = consulta.data;
@@ -209,6 +214,8 @@ export function Pedidos() {
         erro: (e) => ({ texto: 'Não deu para importar o PDF', detalhe: mensagem(e), para: '/pedidos' }),
       });
       for (const p of r.pedidos) recebido(p);
+      // poucos pedidos novos: já abre para conferir
+      if (r.pedidos.length && r.pedidos.length <= 3) setAbertos((s) => new Set([...s, ...r.pedidos.map((p) => p.id)]));
       const msgs = [...r.avisos];
       if (!r.pedidos.length) msgs.push('Nenhum pedido foi reconhecido. Confira se o PDF tem texto (não é imagem escaneada).');
       if (msgs.length) setAvisos({ tipo: 'alerta', texto: msgs.join('\n') });
@@ -387,6 +394,7 @@ O(s) orçamento(s) nº ${enviados.join(', ')} já criado(s) continua(m) no Conta
   const { hash } = useLocation();
   useEffect(() => {
     if (!hash.startsWith('#p-') || !lista.length) return;
+    setAbertos((s) => new Set(s).add(hash.slice(3)));
     const el = document.getElementById(hash.slice(1));
     if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('ring-2', 'ring-sol'); setTimeout(() => el.classList.remove('ring-2', 'ring-sol'), 2000); }
   }, [hash, lista.length]);
@@ -395,7 +403,13 @@ O(s) orçamento(s) nº ${enviados.join(', ')} já criado(s) continua(m) no Conta
   const comPend = lista.filter((p) => !completo(p.dados) && marcados(p.dados).length && pendencias(p.dados).length);
   const enviadosTodos = lista.filter((p) => completo(p.dados));
   const parciais = lista.filter((p) => !completo(p.dados) && p.dados.itens.some((i) => i.enviadoNo));
-  const visiveis = soPendencias ? lista.filter((p) => !completo(p.dados) && pendencias(p.dados).length) : lista;
+  const comPendencia = lista.filter((p) => !completo(p.dados) && pendencias(p.dados).length);
+  const porFiltro: Record<Filtro, PedidoRegistro[]> = { todos: lista, pendencia: comPendencia, prontos, parciais, enviados: enviadosTodos };
+  const termo = busca.trim().toLowerCase();
+  const visiveis = porFiltro[filtro].filter((p) => !termo || [p.dados.numero, p.dados.cliente?.nome, p.dados.clientePdf.nome, ...p.dados.arquivos].join(' ').toLowerCase().includes(termo));
+  // com 1 ou 2 pedidos na tela não precisa clicar para abrir
+  const estaAberto = (id: string) => lista.length <= 2 || abertos.has(id);
+  const todosAbertos = visiveis.length > 0 && visiveis.every((p) => estaAberto(p.id));
 
   return (
     <div>
@@ -406,7 +420,7 @@ O(s) orçamento(s) nº ${enviados.join(', ')} já criado(s) continua(m) no Conta
         <Aviso tipo="alerta" className="mb-4">O Conta Azul está desconectado. Sem a conexão não dá para procurar clientes e produtos nem criar orçamentos. Um administrador conecta na tela <a className="font-medium underline" href="/conta-azul">Conta Azul</a>.</Aviso>
       )}
 
-      <ZonaArquivo aceita="application/pdf" multiplo desativado={importando}
+      <ZonaArquivo aceita="application/pdf" multiplo desativado={importando} compacto={lista.length > 0}
         titulo="Arraste os PDFs dos pedidos aqui" detalhe="ou clique para escolher · pode mandar vários arquivos e vários pedidos por arquivo" aoEscolher={importar} />
 
       {leitura && <LeituraAoVivo estado={leitura} aoFechar={() => setLeitura(null)} />}
@@ -416,8 +430,11 @@ O(s) orçamento(s) nº ${enviados.join(', ')} já criado(s) continua(m) no Conta
       {consulta.error && <Aviso tipo="erro" className="mt-4">{mensagem(consulta.error)}</Aviso>}
 
       {grupos.length > 0 && (
-        <section className="superficie mt-4 flex flex-wrap items-center gap-2 rounded-xl px-4 py-3 text-sm">
-          <b className="text-tinta">Marcar em todos os pedidos:</b>
+        <details className="superficie group/massa mt-4 rounded-xl text-sm">
+          <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium text-tinta select-none [&::-webkit-details-marker]:hidden">
+            <ChevronRight className="size-4 text-slate-500 transition-transform group-open/massa:rotate-90" /> Marcar um produto em todos os pedidos
+          </summary>
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/80 px-4 py-3">
           <Selecao value={grupos.some(([k]) => k === produtoMassa) ? produtoMassa : ''} onChange={(e) => setProdutoMassa(e.target.value)} className="w-auto max-w-sm">
             <option value="">— escolha um produto —</option>
             {grupos.map(([k, g]) => <option key={k} value={k}>{g.nome} ({g.pedidos.size} pedido{g.pedidos.size > 1 ? 's' : ''})</option>)}
@@ -425,31 +442,56 @@ O(s) orçamento(s) nº ${enviados.join(', ')} já criado(s) continua(m) no Conta
           <Botao onClick={marcarSoEste}>Marcar só este produto</Botao>
           <Botao variante="link" onClick={marcarTodosItens}>marcar todos os itens</Botao>
           <small className="text-slate-500">Os itens desmarcados continuam no pedido para um orçamento depois.</small>
-        </section>
+          </div>
+        </details>
       )}
 
       {lista.length > 0 && (
-        <section className="superficie sticky top-14 z-20 mt-4 flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm lg:top-3">
-          <div className="text-slate-700">
-            <b>{lista.length}</b> pedido(s) · <b>{prontos.length}</b> pronto(s) · <b>{comPend.length}</b> com pendência · <b>{parciais.length}</b> enviado(s) em parte · <b>{enviadosTodos.length}</b> enviado(s) por completo
+        <>
+          {/* barra fixa: só o essencial, para não tomar a tela no celular */}
+          <section className="superficie sticky top-14 z-20 mt-4 flex items-center gap-3 rounded-xl px-4 py-2.5 text-sm lg:top-16">
+            <div className="min-w-0 flex-1 truncate text-slate-700">
+              <b>{lista.length}</b> pedido{lista.length === 1 ? '' : 's'} · <b>{prontos.length}</b> pronto{prontos.length === 1 ? '' : 's'}
+              <span className="hidden sm:inline"> · <b>{comPend.length}</b> com pendência</span>
+            </div>
+            <Botao variante="primario" className="shrink-0" disabled={!prontos.length || enviandoTodos} onClick={enviarTodos}>
+              {enviandoTodos ? <><Giro /> Criando…</> : prontos.length ? <>Criar {prontos.length}<span className="hidden sm:inline"> orçamento(s) pronto(s)</span></> : <>Criar<span className="hidden sm:inline"> orçamentos</span> prontos</>}
+            </Botao>
+          </section>
+
+          {/* filtros + busca */}
+          <div className="mt-3 flex flex-col gap-2 lg:flex-row lg:items-center">
+            <div className="-mx-1 flex gap-1 overflow-x-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Filtrar pedidos">
+              {([['todos', 'Todos'], ['pendencia', 'Com pendência'], ['prontos', 'Prontos'], ['parciais', 'Enviados em parte'], ['enviados', 'Enviados']] as [Filtro, string][]).map(([k, nome]) => (
+                <button key={k} type="button" role="tab" aria-selected={filtro === k} onClick={() => setFiltro(k)}
+                  className={cx('flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm transition-colors',
+                    filtro === k ? 'bg-[var(--acao)] text-white' : 'text-slate-700 hover:bg-[var(--hover)]')}>
+                  {nome}<span className={cx('rounded-full px-1.5 text-xs tabular-nums', filtro === k ? 'bg-white/20' : 'bg-tinta/[0.07]')}>{porFiltro[k].length}</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 lg:ml-auto">
+              <Entrada type="search" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar nº, cliente ou arquivo…" className="h-9 min-w-0 flex-1 lg:w-64" />
+              {lista.length > 2 && visiveis.length > 0 && (
+                <Botao className="shrink-0" onClick={() => setAbertos(todosAbertos ? new Set() : new Set(visiveis.map((p) => p.id)))}>{todosAbertos ? 'Fechar todos' : 'Abrir todos'}</Botao>
+              )}
+            </div>
           </div>
-          <label className="ml-auto flex items-center gap-2 text-slate-700">
-            <Caixinha marcado={soPendencias} aoMudar={setSoPendencias} /> mostrar só pedidos com pendência
-          </label>
-          <Botao variante="primario" disabled={!prontos.length || enviandoTodos} onClick={enviarTodos}>
-            {enviandoTodos ? <><Giro /> Criando…</> : prontos.length ? `Criar ${prontos.length} orçamento(s) pronto(s)` : 'Criar orçamentos prontos'}
-          </Botao>
-        </section>
+        </>
       )}
 
-      <div className="cascata mt-4 flex flex-col gap-4">
+      {lista.length > 0 && !visiveis.length && (
+        <p className="mt-6 text-center text-sm text-slate-600">Nenhum pedido {termo ? `com "${busca.trim()}"` : 'neste filtro'}.</p>
+      )}
+      <div className="cascata mt-3 flex flex-col gap-2">
         {visiveis.map((p) => (
           <PedidoCartao key={p.id} p={p}
             alterar={(fn, ms) => alterar(p.id, fn, ms)}
             escolherProduto={(itemId, produto) => escolherProduto(p.id, itemId, produto)}
             rebuscar={() => rebuscar(p.id)} rebuscando={rebuscando.has(p.id)}
             enviar={() => enviar(p.id)} enviando={enviando.has(p.id)}
-            descartar={() => descartar(p.id)} descartando={descartando.has(p.id)} />
+            descartar={() => descartar(p.id)} descartando={descartando.has(p.id)}
+            aberto={estaAberto(p.id)} alternar={() => alternar(p.id)} />
         ))}
       </div>
 
